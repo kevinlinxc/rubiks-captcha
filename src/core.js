@@ -109,10 +109,84 @@ export function isSolved(cube) {
   return true;
 }
 
-// Random scramble of `length` quarter turns that never undoes the previous
-// move or turns the same face twice in a row, and is never already solved.
-// `random` can be swapped for a CSPRNG (the server helper does this).
-export function generateScramble(length = 3, random = Math.random) {
+export const DEFAULT_SCRAMBLE_LENGTH = 5;
+
+const OPPOSITE = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'B', B: 'F' };
+const FACE_RANK = { U: 0, D: 1, L: 2, R: 3, F: 4, B: 5 };
+
+// ---- fast sticker-permutation model, used only for the distance search ----
+
+let PERM = null; // move -> Int8Array, sticker slot i moves to slot PERM[i]
+function permutations() {
+  if (PERM) return PERM;
+  const slots = [];
+  for (const c of createSolvedCube().cubies) {
+    for (const s of c.stickers) slots.push(`${c.pos}|${s.normal}`);
+  }
+  const index = new Map(slots.map((k, i) => [k, i]));
+  PERM = {};
+  for (const m of MOVES) {
+    const { normal, sign } = parseMove(m);
+    PERM[m] = Int8Array.from(slots, (k) => {
+      const [pos, n] = k.split('|').map((v) => v.split(',').map(Number));
+      if (dot(pos, normal) !== 1) return index.get(k);
+      return index.get(`${rotate90(pos, normal, sign)}|${rotate90(n, normal, sign)}`);
+    });
+  }
+  return PERM;
+}
+
+function facelets(moves) {
+  const P = permutations();
+  let state = Int8Array.from({ length: 54 }, (_, i) => i); // slot -> original sticker
+  for (const m of moves) {
+    const next = new Int8Array(54);
+    for (let i = 0; i < 54; i++) next[P[m][i]] = state[i];
+    state = next;
+  }
+  return state;
+}
+
+/**
+ * True if the cube left by `moves` can be solved in fewer than `depth`
+ * quarter turns. Depth-first search with the usual pruning (never undo the
+ * last move, never turn a face three times in a row, put commuting opposite
+ * faces in a fixed order). Fine up to depth ~6 (tens of ms).
+ */
+export function solvableWithin(moves, depth) {
+  const P = permutations();
+  // Solved = every sticker sits on the face it started on. Centres never move,
+  // so compare each slot's sticker colour against the slot's home colour.
+  const home = createSolvedCube().cubies.flatMap((c) => c.stickers.map((s) => s.color));
+  const solved = (st) => st.every((orig, slot) => home[orig] === home[slot]);
+  const apply = (st, m) => {
+    const next = new Int8Array(54);
+    for (let i = 0; i < 54; i++) next[P[m][i]] = st[i];
+    return next;
+  };
+  const dfs = (st, left, prev, prev2) => {
+    if (solved(st)) return true;
+    if (left === 0) return false;
+    for (const m of MOVES) {
+      if (prev) {
+        if (prev[0] === m[0] && prev !== m) continue; // undoes prev
+        if (prev === m && prev2 === m) continue; // X X X = X'
+        if (OPPOSITE[prev[0]] === m[0] && FACE_RANK[m[0]] < FACE_RANK[prev[0]]) continue;
+      }
+      if (dfs(apply(st, m), left - 1, m, prev)) return true;
+    }
+    return false;
+  };
+  for (let d = 0; d < depth; d++) if (dfs(facelets(moves), d, null, null)) return true;
+  return false;
+}
+
+// Random scramble of `length` quarter turns where no move is wasted: the
+// result can't be solved in fewer than `length` turns (checked exactly up to
+// 6 moves; longer scrambles only get the move-sequence rules). The rules: no
+// face twice in a row, and no X Y X with X and Y opposite faces (which would
+// collapse to X2 Y). `random` can be swapped for a CSPRNG (the server does).
+export function generateScramble(length = DEFAULT_SCRAMBLE_LENGTH, random = Math.random) {
   if (!Number.isInteger(length) || length < 1) {
     throw new Error('Scramble length must be a positive integer');
   }
@@ -121,10 +195,14 @@ export function generateScramble(length = 3, random = Math.random) {
     while (moves.length < length) {
       const m = MOVES[Math.floor(random() * MOVES.length)];
       const prev = moves[moves.length - 1];
+      const prev2 = moves[moves.length - 2];
       if (prev && prev[0] === m[0]) continue;
+      if (prev2 && prev2[0] === m[0] && OPPOSITE[prev[0]] === m[0]) continue;
       moves.push(m);
     }
-    if (!isSolved(applyMoves(createSolvedCube(), moves))) return moves;
+    if (length <= 6 ? !solvableWithin(moves, length) : !isSolved(applyMoves(createSolvedCube(), moves))) {
+      return moves;
+    }
   }
 }
 

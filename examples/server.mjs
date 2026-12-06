@@ -31,7 +31,7 @@ const page = ({ scramble, token }) => `<!DOCTYPE html>
 createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/') {
     res.writeHead(200, { 'content-type': 'text/html' });
-    return res.end(page(createChallenge({ secret: SECRET, scrambleLength: 3 })));
+    return res.end(page(createChallenge({ secret: SECRET })));
   }
   if (req.method === 'GET' && req.url === '/rubiks-captcha.iife.js') {
     res.writeHead(200, { 'content-type': 'text/javascript' });

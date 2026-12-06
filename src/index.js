@@ -1,6 +1,8 @@
 export { renderCaptcha, RubiksCaptcha } from './widget.js';
 export {
   MOVES,
+  DEFAULT_SCRAMBLE_LENGTH,
+  solvableWithin,
   FACES,
   applyMove,
   applyMoves,

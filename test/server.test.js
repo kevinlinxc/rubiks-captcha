@@ -8,7 +8,7 @@ const solve = (s) => [...s].reverse().map(invertMove);
 
 test('round trip verifies', async () => {
   const c = createChallenge({ secret });
-  assert.equal(c.scramble.length, 3);
+  assert.equal(c.scramble.length, 5);
   const r = await verifySolution({ secret, token: c.token, moves: solve(c.scramble) });
   assert.equal(r.ok, true);
   assert.equal(r.nonce, c.nonce);

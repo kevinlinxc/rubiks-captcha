@@ -12,7 +12,7 @@
 // repeats; verifySolution accepts an `isNonceUsed` callback for that.
 
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { checkSolution, generateScramble } from './core.js';
+import { DEFAULT_SCRAMBLE_LENGTH, checkSolution, generateScramble } from './core.js';
 
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
 
@@ -26,7 +26,7 @@ function requireSecret(secret) {
   }
 }
 
-export function createChallenge({ secret, scrambleLength = 3, ttlSeconds = 300 } = {}) {
+export function createChallenge({ secret, scrambleLength = DEFAULT_SCRAMBLE_LENGTH, ttlSeconds = 300 } = {}) {
   requireSecret(secret);
   const scramble = generateScramble(scrambleLength, () => randomInt(0, 2 ** 32) / 2 ** 32);
   const nonce = b64url(randomBytes(12));

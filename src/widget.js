@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  DEFAULT_SCRAMBLE_LENGTH,
   FACES,
   applyMove,
   applyMoves,
@@ -91,7 +92,7 @@ function snapQuaternion(q) {
  * Options:
  *   scramble        moves to scramble with, e.g. ["R", "U'", "F"] (from createChallenge)
  *   token           opaque challenge token from createChallenge, echoed back in the response
- *   scrambleLength  quarter turns for a client-side scramble when no `scramble` is given (default 3)
+ *   scrambleLength  quarter turns for a client-side scramble when no `scramble` is given (default 5)
  *   inputName       name of the hidden form field that receives the response (default "rubiks-captcha-response")
  *   theme           "light" | "dark" (default "light")
  *   size            canvas size in CSS px (default 260)
@@ -108,7 +109,7 @@ export function renderCaptcha(target, options = {}) {
 export class RubiksCaptcha {
   constructor(root, options = {}) {
     this.opts = {
-      scrambleLength: 3,
+      scrambleLength: DEFAULT_SCRAMBLE_LENGTH,
       inputName: 'rubiks-captcha-response',
       theme: 'light',
       size: 260,

@@ -79,3 +79,27 @@ test('checkSolution accepts the inverse and rejects junk', () => {
   // Any solution works, not just the literal inverse: add a no-op detour.
   assert.ok(checkSolution(s, ['F', "F'", ...inverse]));
 });
+
+test('default scramble is 5 moves and never shorter in disguise', async () => {
+  const { DEFAULT_SCRAMBLE_LENGTH, solvableWithin } = await import('../src/core.js');
+  assert.equal(DEFAULT_SCRAMBLE_LENGTH, 5);
+  for (let i = 0; i < 30; i++) {
+    const s = generateScramble();
+    assert.equal(s.length, 5);
+    assert.ok(!solvableWithin(s, 5), `${s.join(' ')} has a shorter solution`);
+    assert.ok(solvableWithin(s, 6));
+    // No X Y X with X/Y opposite faces.
+    const opp = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'B', B: 'F' };
+    for (let j = 2; j < s.length; j++) assert.ok(!(s[j][0] === s[j - 2][0] && opp[s[j - 1][0]] === s[j][0]), s.join(' '));
+  }
+});
+
+test('solvableWithin spots redundant sequences', async () => {
+  const { solvableWithin } = await import('../src/core.js');
+  assert.ok(solvableWithin(['L', 'R', "L'"], 2)); // really just R
+  assert.ok(solvableWithin(['R', 'U', "U'", 'F'], 3)); // U U' cancels
+  assert.ok(!solvableWithin(['R', 'U'], 2));
+  assert.ok(solvableWithin(['R', 'R'], 3)); // R2 is 2 quarter turns
+  assert.ok(!solvableWithin(['R', 'R'], 2));
+  assert.ok(!solvableWithin(['R', 'U', "R'", "U'"], 4));
+});

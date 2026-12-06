@@ -38,13 +38,12 @@
     import { renderCaptcha } from '../src/index.js';
     const submit = document.querySelector('#signup button[type=submit]');
     window.captcha = renderCaptcha('#captcha', {
-      scrambleLength: 3,
       onSuccess(res) {
         submit.disabled = false;
         document.getElementById('out').textContent = JSON.stringify(res, null, 2);
       },
     });
-    window.captchaDark = renderCaptcha('#captcha-dark', { theme: 'dark', scrambleLength: 2 });
+    window.captchaDark = renderCaptcha('#captcha-dark', { theme: 'dark', scrambleLength: 3 });
     document.getElementById('signup').addEventListener('submit', (e) => {
       e.preventDefault();
       alert('Form data: ' + new URLSearchParams(new FormData(e.target)).toString());
