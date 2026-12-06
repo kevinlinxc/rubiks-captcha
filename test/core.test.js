@@ -1,41 +1,60 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MOVES, applyMove, applyMoves, checkSolution, createSolvedCube, generateScramble, invertMove, isSolved,
+  DEFAULT_SCRAMBLE_LENGTH, MOVES, applyMove, applyMoves, checkSolution, createSolvedCube,
+  generateScramble, invertMove, isSolved, worldNormal,
 } from '../src/core.js';
 
 const stickerAt = (cube, pos, normal) => {
   const c = cube.cubies.find((c) => c.pos.join() === pos.join());
-  return c.stickers.find((s) => s.normal.join() === normal.join())?.color;
+  return c.stickers.find((s) => worldNormal(c, s.normal).join() === normal.join())?.color;
 };
+const det = ([a, b, c]) =>
+  a[0] * (b[1] * c[2] - b[2] * c[1]) - b[0] * (a[1] * c[2] - a[2] * c[1]) + c[0] * (a[1] * b[2] - a[2] * b[1]);
+
+// Every position used once, orientations are proper rotations, every sticker
+// faces outward from its own position, and each face shows 9 stickers.
+function assertValid(cube) {
+  assert.equal(cube.cubies.length, 26);
+  assert.equal(new Set(cube.cubies.map((c) => c.pos.join())).size, 26);
+  const perFace = {};
+  for (const c of cube.cubies) {
+    assert.equal(det(c.rot), 1);
+    for (const s of c.stickers) {
+      const n = worldNormal(c, s.normal);
+      const axis = n.findIndex((v) => v !== 0);
+      assert.equal(n.reduce((a, v) => a + Math.abs(v), 0), 1);
+      assert.equal(c.pos[axis], n[axis]);
+      perFace[n.join()] = (perFace[n.join()] ?? 0) + 1;
+    }
+  }
+  assert.deepEqual(Object.values(perFace), [9, 9, 9, 9, 9, 9]);
+}
 
 test('solved cube is solved and has 54 stickers', () => {
   const cube = createSolvedCube();
-  assert.equal(cube.cubies.length, 26);
   assert.equal(cube.cubies.reduce((n, c) => n + c.stickers.length, 0), 54);
   assert.ok(isSolved(cube));
+  assertValid(cube);
 });
 
-test('every single move unsolves, and four of them solve again', () => {
+test('every move: unsolves, moves 9 cubies, x4 and inverse are identity', () => {
   for (const m of MOVES) {
-    const cube = createSolvedCube();
-    applyMove(cube, m);
+    const before = JSON.stringify(createSolvedCube());
+    const cube = applyMove(createSolvedCube(), m);
     assert.ok(!isSolved(cube), m);
-    applyMoves(cube, [m, m, m]);
-    assert.ok(isSolved(cube), `${m} x4`);
+    assertValid(cube);
+    const moved = cube.cubies.filter((c, i) => JSON.stringify(c) !== JSON.stringify(JSON.parse(before).cubies[i]));
+    assert.equal(moved.length, 9, `${m} turns 9 cubies`);
+    assert.equal(JSON.stringify(applyMoves(cube, [m, m, m])), before, `${m} x4`);
+    assert.equal(JSON.stringify(applyMoves(createSolvedCube(), [m, invertMove(m)])), before);
   }
-});
-
-test('move followed by its inverse is identity', () => {
-  for (const m of MOVES) assert.ok(isSolved(applyMoves(createSolvedCube(), [m, invertMove(m)])), m);
 });
 
 test('R clockwise sends the front-right column up (standard notation)', () => {
   const cube = applyMove(createSolvedCube(), 'R');
-  // Up face, right column now shows the front colour (green).
   assert.equal(stickerAt(cube, [1, 1, 1], [0, 1, 0]), 'green');
   assert.equal(stickerAt(cube, [1, 1, 0], [0, 1, 0]), 'green');
-  // Front face, right column now shows the bottom colour (yellow).
   assert.equal(stickerAt(cube, [1, 0, 1], [0, 0, 1]), 'yellow');
 });
 
@@ -46,60 +65,60 @@ test('U clockwise sends the front row to the left face', () => {
 });
 
 test('F clockwise sends the top row of the front ring to the right', () => {
-  const cube = applyMove(createSolvedCube(), 'F');
-  assert.equal(stickerAt(cube, [1, 0, 1], [1, 0, 0]), 'white');
+  assert.equal(stickerAt(applyMove(createSolvedCube(), 'F'), [1, 0, 1], [1, 0, 0]), 'white');
 });
 
-test('sexy move (R U R\' U\') has order 6', () => {
-  const seq = ['R', 'U', "R'", "U'"];
+test("sexy move (R U R' U') has order 6", () => {
   const cube = createSolvedCube();
-  for (let i = 1; i <= 6; i++) {
-    applyMoves(cube, seq);
-    assert.equal(isSolved(cube), i === 6, `after ${i}`);
+  for (let i = 1; i <= 6; i++) assert.equal(isSolved(applyMoves(cube, ['R', 'U', "R'", "U'"])), i === 6, `after ${i}`);
+});
+
+test('opposite faces commute', () => {
+  for (const [a, b] of [['U', 'D'], ['L', "R'"], ["F", 'B']]) {
+    assert.equal(JSON.stringify(applyMoves(createSolvedCube(), [a, b])), JSON.stringify(applyMoves(createSolvedCube(), [b, a])));
   }
 });
 
-test('scramble has requested length, no same-face repeats, never solved', () => {
+test('solved check ignores twisted centres (a 3x3 cannot show them)', () => {
+  // (R L' U2 R' L)... simpler: U four times with a sticker-identical result is
+  // trivial, so twist the U centre 180deg with a known algorithm instead.
+  const twist = "U R L U U R' L' U R L U U R' L'".split(' ');
+  const cube = applyMoves(createSolvedCube(), twist);
+  const centre = cube.cubies.find((c) => c.pos.join() === '0,1,0');
+  assert.notDeepEqual(centre.rot, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  assert.ok(isSolved(cube));
+});
+
+test('10,000 random moves stay valid and their inverse restores the cube', () => {
+  const seq = Array.from({ length: 10000 }, () => MOVES[Math.floor(Math.random() * 12)]);
+  const cube = applyMoves(createSolvedCube(), seq);
+  assertValid(cube);
+  applyMoves(cube, [...seq].reverse().map(invertMove));
+  assert.equal(JSON.stringify(cube), JSON.stringify(createSolvedCube()));
+});
+
+test('default scramble is a full 25-move scramble with no cancelling turns', () => {
+  assert.equal(DEFAULT_SCRAMBLE_LENGTH, 25);
+  const opp = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'B', B: 'F' };
   for (let i = 0; i < 200; i++) {
-    const s = generateScramble(3);
-    assert.equal(s.length, 3);
+    const s = generateScramble();
+    assert.equal(s.length, 25);
     for (let j = 1; j < s.length; j++) assert.notEqual(s[j][0], s[j - 1][0]);
-    assert.ok(!isSolved(applyMoves(createSolvedCube(), s)));
+    for (let j = 2; j < s.length; j++) assert.ok(!(s[j][0] === s[j - 2][0] && opp[s[j - 1][0]] === s[j][0]), s.join(' '));
   }
+  // Mixed well: most stickers are off their home face.
+  const cube = applyMoves(createSolvedCube(), generateScramble());
+  const home = cube.cubies.flatMap((c) => c.stickers.filter((s) => worldNormal(c, s.normal).join() === s.normal.join()));
+  assert.ok(home.length < 30, `${home.length} stickers still home`);
 });
 
-test('checkSolution accepts the inverse and rejects junk', () => {
-  const s = generateScramble(4);
+test('checkSolution accepts any solution and rejects junk', () => {
+  const s = generateScramble();
   const inverse = [...s].reverse().map(invertMove);
   assert.ok(checkSolution(s, inverse));
+  assert.ok(checkSolution(s, ['F', "F'", ...inverse]));
   assert.ok(!checkSolution(s, inverse.slice(1)));
   assert.ok(!checkSolution(s, ['X']));
   assert.ok(!checkSolution(s, 'R'));
-  assert.ok(!checkSolution(s, inverse, { maxMoves: 2 }));
-  // Any solution works, not just the literal inverse: add a no-op detour.
-  assert.ok(checkSolution(s, ['F', "F'", ...inverse]));
-});
-
-test('default scramble is 5 moves and never shorter in disguise', async () => {
-  const { DEFAULT_SCRAMBLE_LENGTH, solvableWithin } = await import('../src/core.js');
-  assert.equal(DEFAULT_SCRAMBLE_LENGTH, 5);
-  for (let i = 0; i < 30; i++) {
-    const s = generateScramble();
-    assert.equal(s.length, 5);
-    assert.ok(!solvableWithin(s, 5), `${s.join(' ')} has a shorter solution`);
-    assert.ok(solvableWithin(s, 6));
-    // No X Y X with X/Y opposite faces.
-    const opp = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'B', B: 'F' };
-    for (let j = 2; j < s.length; j++) assert.ok(!(s[j][0] === s[j - 2][0] && opp[s[j - 1][0]] === s[j][0]), s.join(' '));
-  }
-});
-
-test('solvableWithin spots redundant sequences', async () => {
-  const { solvableWithin } = await import('../src/core.js');
-  assert.ok(solvableWithin(['L', 'R', "L'"], 2)); // really just R
-  assert.ok(solvableWithin(['R', 'U', "U'", 'F'], 3)); // U U' cancels
-  assert.ok(!solvableWithin(['R', 'U'], 2));
-  assert.ok(solvableWithin(['R', 'R'], 3)); // R2 is 2 quarter turns
-  assert.ok(!solvableWithin(['R', 'R'], 2));
-  assert.ok(!solvableWithin(['R', 'U', "R'", "U'"], 4));
+  assert.ok(!checkSolution(s, inverse, { maxMoves: 10 }));
 });

@@ -1,10 +1,16 @@
 {
   "name": "rubiks-captcha",
   "version": "0.1.0",
-  "description": "A captcha widget where the user solves a lightly scrambled 3D Rubik's cube, with server-side verification.",
+  "description": "A tiny dependency-free captcha widget where the user solves a fully scrambled 3D Rubik's cube, with server-side verification.",
   "type": "module",
   "license": "MIT",
-  "keywords": ["captcha", "rubiks-cube", "three.js", "widget", "verification"],
+  "keywords": [
+    "captcha",
+    "rubiks-cube",
+    "webgl",
+    "widget",
+    "verification"
+  ],
   "main": "./dist/rubiks-captcha.js",
   "module": "./dist/rubiks-captcha.js",
   "exports": {
@@ -13,7 +19,11 @@
     "./server": "./src/server.js",
     "./standalone": "./dist/rubiks-captcha.iife.js"
   },
-  "files": ["dist", "src", "README.md"],
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
   "sideEffects": false,
   "scripts": {
     "dev": "vite demo",
@@ -22,11 +32,7 @@
     "example": "npm run build && node examples/server.mjs",
     "prepublishOnly": "npm test && npm run build"
   },
-  "peerDependencies": {
-    "three": ">=0.160.0"
-  },
   "devDependencies": {
-    "three": "^0.187.0",
     "vite": "^8.4.1"
   },
   "engines": {

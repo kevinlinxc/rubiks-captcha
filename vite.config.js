@@ -3,22 +3,23 @@ import { fileURLToPath } from 'node:url';
 
 const entry = fileURLToPath(new URL('./src/index.js', import.meta.url));
 
-// `vite build`                    -> dist/rubiks-captcha.js (ESM, three is a peer dependency)
-// `vite build --mode standalone`  -> dist/rubiks-captcha.iife.js (three bundled, global `RubiksCaptcha`)
+// `vite build`                    -> dist/rubiks-captcha.js (ESM)
+// `vite build --mode standalone`  -> dist/rubiks-captcha.iife.js (global `RubiksCaptcha`)
+// No runtime dependencies, so both are self-contained.
 export default defineConfig(({ mode }) => {
   const standalone = mode === 'standalone';
   return {
     build: {
       emptyOutDir: !standalone,
+      target: 'es2020',
       lib: {
         entry,
         name: 'RubiksCaptcha',
         formats: [standalone ? 'iife' : 'es'],
         fileName: (format) => (format === 'iife' ? 'rubiks-captcha.iife.js' : 'rubiks-captcha.js'),
       },
-      rollupOptions: { external: standalone ? [] : ['three'] },
-      minify: standalone,
-      chunkSizeWarningLimit: 800,
+      minify: true,
+      rollupOptions: { output: { minify: true } },
     },
   };
 });

@@ -35,7 +35,7 @@ export function createChallenge({ secret, scrambleLength = DEFAULT_SCRAMBLE_LENG
   return { scramble, token: `${payload}.${sign(secret, payload)}`, nonce, expiresAt };
 }
 
-export async function verifySolution({ secret, token, moves, maxMoves = 200, isNonceUsed } = {}) {
+export async function verifySolution({ secret, token, moves, maxMoves = 2000, isNonceUsed } = {}) {
   requireSecret(secret);
   if (typeof token !== 'string') return { ok: false, reason: 'missing-token' };
   const [payload, mac] = token.split('.');

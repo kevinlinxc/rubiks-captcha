@@ -7,7 +7,7 @@ const CSS = `
 .rcap *,.rcap *::before,.rcap *::after{box-sizing:border-box}
 .rcap:focus-visible{box-shadow:0 0 0 3px rgba(0,113,227,.35)}
 .rcap-title{font-weight:600;font-size:14px}
-.rcap-sub{color:var(--rcap-muted);font-size:12px}
+.rcap-sub{color:var(--rcap-muted);font-size:12px;margin-top:-8px}
 .rcap-stage{position:relative;width:var(--rcap-size);height:var(--rcap-size);border-radius:8px;background:var(--rcap-stage);overflow:hidden}
 .rcap-canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
 .rcap-canvas:active{cursor:grabbing}
@@ -20,8 +20,8 @@ const CSS = `
 .rcap-view [data-view=right]{grid-area:2/3}.rcap-view [data-view=down]{grid-area:3/2}
 .rcap-moves{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
 .rcap-face{display:flex;flex-direction:column;align-items:stretch;gap:3px}
-.rcap-face-label{display:flex;align-items:center;justify-content:center;gap:4px;font-weight:600;font-size:12px}
-.rcap-face-label i{width:9px;height:9px;border-radius:2px;background:var(--face);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.rcap-face>span{display:flex;align-items:center;justify-content:center;gap:4px;font-weight:600;font-size:12px}
+.rcap-face>span i{width:9px;height:9px;border-radius:2px;background:var(--face);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
 .rcap-face button{height:30px;font-size:17px;line-height:1;border-bottom:3px solid var(--face)}
 .rcap-foot{display:flex;align-items:center;justify-content:space-between;color:var(--rcap-muted);font-size:12px}
 .rcap-actions{display:flex;gap:6px}

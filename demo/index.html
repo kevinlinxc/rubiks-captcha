@@ -43,7 +43,7 @@
         document.getElementById('out').textContent = JSON.stringify(res, null, 2);
       },
     });
-    window.captchaDark = renderCaptcha('#captcha-dark', { theme: 'dark', scrambleLength: 3 });
+    window.captchaDark = renderCaptcha('#captcha-dark', { theme: 'dark' });
     document.getElementById('signup').addEventListener('submit', (e) => {
       e.preventDefault();
       alert('Form data: ' + new URLSearchParams(new FormData(e.target)).toString());

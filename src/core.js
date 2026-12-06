@@ -1,11 +1,12 @@
-// Pure Rubik's cube model: no DOM, no three.js. Safe to use in Node for
+// Pure Rubik's cube model: no DOM, no WebGL. Safe to use in Node for
 // server-side verification.
 //
-// The cube is 26 cubies on integer coordinates in {-1, 0, 1}^3. Each cubie
-// carries its stickers as { normal: [x, y, z], color }. A face turn rotates
-// every cubie in a layer (positions and sticker normals) by 90 degrees.
-// "Solved" means every sticker facing the same direction has the same color,
-// which holds regardless of how the whole cube is oriented.
+// Right-handed world: R = +x, U = +y, F = +z. The cube is 26 cubies on
+// integer coordinates in {-1, 0, 1}^3. Each cubie has a position and an
+// orientation `rot` (three integer column vectors: where its local x, y and z
+// axes point). Stickers are stored in the cubie's home frame and never change.
+// A turn rotates every cubie in a layer by 90 degrees, all in exact integers,
+// so there is no floating-point drift no matter how many moves are made.
 
 export const FACES = {
   U: { normal: [0, 1, 0], color: 'white' },
@@ -18,32 +19,38 @@ export const FACES = {
 
 export const MOVES = Object.keys(FACES).flatMap((f) => [f, `${f}'`]);
 
-const MOVE_RE = /^([UDRLFB])('?)$/;
+// WCA random-move scrambles for 3x3 were 25 moves; at that length the cube is
+// as mixed as a random-state scramble for any human purpose.
+export const DEFAULT_SCRAMBLE_LENGTH = 25;
+
+const OPPOSITE = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'B', B: 'F' };
 
 export function parseMove(move) {
-  const m = MOVE_RE.exec(move);
-  if (!m) throw new Error(`Invalid move: ${JSON.stringify(move)}`);
+  if (typeof move !== 'string' || !/^[UDRLFB]'?$/.test(move)) {
+    throw new Error(`Invalid move: ${JSON.stringify(move)}`);
+  }
   // Clockwise when looking at the face = rotation of -90deg about its normal.
-  return { face: m[1], normal: FACES[m[1]].normal, sign: m[2] ? 1 : -1 };
+  return { face: move[0], normal: FACES[move[0]].normal, sign: move[1] ? 1 : -1 };
 }
 
-export function invertMove(move) {
-  const { face, sign } = parseMove(move);
-  return sign === -1 ? `${face}'` : face;
-}
+export const invertMove = (move) => (parseMove(move).sign === -1 ? `${move}'` : move[0]);
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
 
 // Rotate integer vector v by sign*90deg about unit axis n (Rodrigues, cos=0).
 export function rotate90(v, n, sign) {
-  const c = cross(n, v);
   const d = dot(n, v);
-  return [0, 1, 2].map((i) => sign * c[i] + n[i] * d + 0);
+  return [
+    sign * (n[1] * v[2] - n[2] * v[1]) + n[0] * d + 0,
+    sign * (n[2] * v[0] - n[0] * v[2]) + n[1] * d + 0,
+    sign * (n[0] * v[1] - n[1] * v[0]) + n[2] * d + 0,
+  ];
+}
+
+/** Where a home-frame direction `n` points now, for cubie `c`. */
+export function worldNormal(c, n) {
+  const r = c.rot;
+  return [0, 1, 2].map((i) => n[0] * r[0][i] + n[1] * r[1][i] + n[2] * r[2][i] + 0);
 }
 
 export function createSolvedCube() {
@@ -51,34 +58,23 @@ export function createSolvedCube() {
   for (let x = -1; x <= 1; x++) {
     for (let y = -1; y <= 1; y++) {
       for (let z = -1; z <= 1; z++) {
-        if (x === 0 && y === 0 && z === 0) continue;
+        if (!x && !y && !z) continue;
         const pos = [x, y, z];
-        const stickers = Object.values(FACES)
-          .filter(({ normal }) => dot(normal, pos) === 1)
-          .map(({ normal, color }) => ({ normal: [...normal], color }));
-        cubies.push({ id: cubies.length, home: [...pos], pos, stickers });
+        cubies.push({
+          id: cubies.length,
+          pos,
+          rot: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+          stickers: Object.entries(FACES)
+            .filter(([, f]) => dot(f.normal, pos) === 1)
+            .map(([face, f]) => ({ face, normal: f.normal, color: f.color })),
+        });
       }
     }
   }
   return { cubies };
 }
 
-export function cloneCube(cube) {
-  return {
-    cubies: cube.cubies.map((c) => ({
-      id: c.id,
-      home: [...c.home],
-      pos: [...c.pos],
-      stickers: c.stickers.map((s) => ({ normal: [...s.normal], color: s.color })),
-    })),
-  };
-}
-
-// Cubies affected by a move (those in the turning layer).
-export function layerCubies(cube, move) {
-  const { normal } = parseMove(move);
-  return cube.cubies.filter((c) => dot(c.pos, normal) === 1);
-}
+export const inLayer = (c, move) => dot(c.pos, parseMove(move).normal) === 1;
 
 // Mutates and returns the cube.
 export function applyMove(cube, move) {
@@ -86,7 +82,7 @@ export function applyMove(cube, move) {
   for (const c of cube.cubies) {
     if (dot(c.pos, normal) !== 1) continue;
     c.pos = rotate90(c.pos, normal, sign);
-    for (const s of c.stickers) s.normal = rotate90(s.normal, normal, sign);
+    c.rot = c.rot.map((v) => rotate90(v, normal, sign));
   }
   return cube;
 }
@@ -96,96 +92,22 @@ export function applyMoves(cube, moves) {
   return cube;
 }
 
+// Solved = all stickers facing the same way share a colour. This ignores
+// centre orientation, which a plain 3x3 can't show.
 export function isSolved(cube) {
-  const seen = new Map();
+  const seen = {};
   for (const c of cube.cubies) {
     for (const s of c.stickers) {
-      const key = s.normal.join(',');
-      const prev = seen.get(key);
-      if (prev === undefined) seen.set(key, s.color);
-      else if (prev !== s.color) return false;
+      const key = worldNormal(c, s.normal).join();
+      if ((seen[key] ??= s.color) !== s.color) return false;
     }
   }
   return true;
 }
 
-export const DEFAULT_SCRAMBLE_LENGTH = 5;
-
-const OPPOSITE = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'B', B: 'F' };
-const FACE_RANK = { U: 0, D: 1, L: 2, R: 3, F: 4, B: 5 };
-
-// ---- fast sticker-permutation model, used only for the distance search ----
-
-let PERM = null; // move -> Int8Array, sticker slot i moves to slot PERM[i]
-function permutations() {
-  if (PERM) return PERM;
-  const slots = [];
-  for (const c of createSolvedCube().cubies) {
-    for (const s of c.stickers) slots.push(`${c.pos}|${s.normal}`);
-  }
-  const index = new Map(slots.map((k, i) => [k, i]));
-  PERM = {};
-  for (const m of MOVES) {
-    const { normal, sign } = parseMove(m);
-    PERM[m] = Int8Array.from(slots, (k) => {
-      const [pos, n] = k.split('|').map((v) => v.split(',').map(Number));
-      if (dot(pos, normal) !== 1) return index.get(k);
-      return index.get(`${rotate90(pos, normal, sign)}|${rotate90(n, normal, sign)}`);
-    });
-  }
-  return PERM;
-}
-
-function facelets(moves) {
-  const P = permutations();
-  let state = Int8Array.from({ length: 54 }, (_, i) => i); // slot -> original sticker
-  for (const m of moves) {
-    const next = new Int8Array(54);
-    for (let i = 0; i < 54; i++) next[P[m][i]] = state[i];
-    state = next;
-  }
-  return state;
-}
-
-/**
- * True if the cube left by `moves` can be solved in fewer than `depth`
- * quarter turns. Depth-first search with the usual pruning (never undo the
- * last move, never turn a face three times in a row, put commuting opposite
- * faces in a fixed order). Fine up to depth ~6 (tens of ms).
- */
-export function solvableWithin(moves, depth) {
-  const P = permutations();
-  // Solved = every sticker sits on the face it started on. Centres never move,
-  // so compare each slot's sticker colour against the slot's home colour.
-  const home = createSolvedCube().cubies.flatMap((c) => c.stickers.map((s) => s.color));
-  const solved = (st) => st.every((orig, slot) => home[orig] === home[slot]);
-  const apply = (st, m) => {
-    const next = new Int8Array(54);
-    for (let i = 0; i < 54; i++) next[P[m][i]] = st[i];
-    return next;
-  };
-  const dfs = (st, left, prev, prev2) => {
-    if (solved(st)) return true;
-    if (left === 0) return false;
-    for (const m of MOVES) {
-      if (prev) {
-        if (prev[0] === m[0] && prev !== m) continue; // undoes prev
-        if (prev === m && prev2 === m) continue; // X X X = X'
-        if (OPPOSITE[prev[0]] === m[0] && FACE_RANK[m[0]] < FACE_RANK[prev[0]]) continue;
-      }
-      if (dfs(apply(st, m), left - 1, m, prev)) return true;
-    }
-    return false;
-  };
-  for (let d = 0; d < depth; d++) if (dfs(facelets(moves), d, null, null)) return true;
-  return false;
-}
-
-// Random scramble of `length` quarter turns where no move is wasted: the
-// result can't be solved in fewer than `length` turns (checked exactly up to
-// 6 moves; longer scrambles only get the move-sequence rules). The rules: no
-// face twice in a row, and no X Y X with X and Y opposite faces (which would
-// collapse to X2 Y). `random` can be swapped for a CSPRNG (the server does).
+// Random-move scramble of `length` quarter turns. No face twice in a row, and
+// no X Y X where Y is X's opposite face (that collapses to X2 Y), so no turns
+// cancel or merge. `random` can be swapped for a CSPRNG (the server does).
 export function generateScramble(length = DEFAULT_SCRAMBLE_LENGTH, random = Math.random) {
   if (!Number.isInteger(length) || length < 1) {
     throw new Error('Scramble length must be a positive integer');
@@ -194,27 +116,22 @@ export function generateScramble(length = DEFAULT_SCRAMBLE_LENGTH, random = Math
     const moves = [];
     while (moves.length < length) {
       const m = MOVES[Math.floor(random() * MOVES.length)];
-      const prev = moves[moves.length - 1];
-      const prev2 = moves[moves.length - 2];
-      if (prev && prev[0] === m[0]) continue;
-      if (prev2 && prev2[0] === m[0] && OPPOSITE[prev[0]] === m[0]) continue;
+      const [p1, p2] = [moves.at(-1)?.[0], moves.at(-2)?.[0]];
+      if (p1 === m[0] || (p2 === m[0] && OPPOSITE[p1] === m[0])) continue;
       moves.push(m);
     }
-    if (length <= 6 ? !solvableWithin(moves, length) : !isSolved(applyMoves(createSolvedCube(), moves))) {
-      return moves;
-    }
+    if (!isSolved(applyMoves(createSolvedCube(), moves))) return moves;
   }
 }
 
 // Replays scramble + solution from a solved cube and reports whether it ends
-// solved. Rejects anything that isn't a list of valid moves.
-export function checkSolution(scramble, solution, { maxMoves = 200 } = {}) {
+// solved. Rejects anything that isn't a list of valid moves. A full scramble
+// takes a beginner a few hundred quarter turns, so the cap is generous.
+export function checkSolution(scramble, solution, { maxMoves = 2000 } = {}) {
   if (!Array.isArray(scramble) || !Array.isArray(solution)) return false;
   if (solution.length > maxMoves) return false;
   try {
-    const cube = applyMoves(createSolvedCube(), scramble);
-    applyMoves(cube, solution);
-    return isSolved(cube);
+    return isSolved(applyMoves(applyMoves(createSolvedCube(), scramble), solution));
   } catch {
     return false;
   }
