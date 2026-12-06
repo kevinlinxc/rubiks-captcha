@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>rubiks-captcha demo</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 40px 20px; background: #f5f5f7; color: #1d1d1f; }
+    main { max-width: 760px; margin: 0 auto; }
+    .row { display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-start; }
+    form { display: flex; flex-direction: column; gap: 12px; }
+    input[type=email] { padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+    button[type=submit] { padding: 9px 14px; border-radius: 6px; border: 0; background: #0071e3; color: #fff; font: inherit; cursor: pointer; }
+    button[type=submit]:disabled { background: #a0a0a8; cursor: default; }
+    pre { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 10px; font-size: 12px; white-space: pre-wrap; word-break: break-all; min-height: 40px; }
+    .dark { background: #111; padding: 20px; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>rubiks-captcha</h1>
+    <p>Client-only demo: the scramble is generated in the browser. In production, get the scramble and token from <code>createChallenge()</code> on your server (see <code>examples/server.mjs</code>).</p>
+    <div class="row">
+      <form id="signup">
+        <input type="email" placeholder="you@example.com" required />
+        <div id="captcha"></div>
+        <button type="submit" disabled>Sign up</button>
+      </form>
+      <div>
+        <h3>Hidden field value</h3>
+        <pre id="out">(not solved yet)</pre>
+        <h3>Dark theme</h3>
+        <div class="dark"><div id="captcha-dark"></div></div>
+      </div>
+    </div>
+  </main>
+  <script type="module">
+    import { renderCaptcha } from '../src/index.js';
+    const submit = document.querySelector('#signup button[type=submit]');
+    window.captcha = renderCaptcha('#captcha', {
+      scrambleLength: 3,
+      onSuccess(res) {
+        submit.disabled = false;
+        document.getElementById('out').textContent = JSON.stringify(res, null, 2);
+      },
+    });
+    window.captchaDark = renderCaptcha('#captcha-dark', { theme: 'dark', scrambleLength: 2 });
+    document.getElementById('signup').addEventListener('submit', (e) => {
+      e.preventDefault();
+      alert('Form data: ' + new URLSearchParams(new FormData(e.target)).toString());
+    });
+  </script>
+</body>
+</html>
