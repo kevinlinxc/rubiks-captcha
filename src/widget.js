@@ -79,17 +79,32 @@ export class RubiksCaptcha {
     this._raf = 0;
     this._reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)');
     injectStyles();
-    this._buildDom();
-    const solved = createSolvedCube();
-    this.gl = createRenderer(this.canvas, solved.cubies);
-    if (this.gl) {
-      this.gl.resize(Math.round(this.opts.size * Math.min(devicePixelRatio || 1, 2)));
-      this.gl.onRestore = () => this._requestFrame();
-    } else {
-      this.el.querySelector('.rcap-stage').textContent = 'This check needs WebGL, which this browser has turned off.';
-    }
-    this._bindEvents();
+    this._buildBox();
     this._start(this.opts.scramble);
+  }
+
+  /** Show the cube. Clicking the box does this; the cube is built on first open. */
+  open() {
+    if (this.solved || this._opening || (this.el && !this.el.hidden)) return;
+    this._opening = true;
+    this.box.classList.add('rcap-box--busy');
+    setTimeout(() => {
+      this._opening = false;
+      this.box.classList.remove('rcap-box--busy');
+      this._ensurePanel();
+      this.el.hidden = false;
+      this._place();
+      this.el.focus({ preventScroll: true });
+      this._requestFrame();
+      for (const [t, ev, fn] of this._docListeners) t.addEventListener(ev, fn, true);
+    }, this._reduced?.matches ? 0 : 450);
+  }
+
+  close() {
+    if (!this.el || this.el.hidden) return;
+    this.el.hidden = true;
+    for (const [t, ev, fn] of this._docListeners) t.removeEventListener(ev, fn, true);
+    if (!this.solved) this.check.focus({ preventScroll: true });
   }
 
   reset() {
@@ -97,7 +112,7 @@ export class RubiksCaptcha {
     this._cancelTurns();
     this.moves = [];
     this.cube = applyMoves(createSolvedCube(), this.scramble);
-    this._changed();
+    if (this.el) this._changed();
   }
 
   setChallenge({ scramble, token } = {}) {
@@ -123,7 +138,12 @@ export class RubiksCaptcha {
     this.opts.controls = mode === 'buttons' ? 'buttons' : 'keyboard';
     this.el.classList.toggle('rcap--buttons', mode === 'buttons');
     this.el.classList.toggle('rcap--keys', mode !== 'buttons');
-    this.modeBtn.textContent = mode === 'buttons' ? 'Use keyboard' : 'Use buttons';
+    const keys = mode !== 'buttons';
+    this.helpList.innerHTML = (keys
+      ? ['Type U, D, L, R, F or B to turn that face clockwise', 'Hold Shift to turn it the other way']
+      : ['Each button turns its face; the top row is clockwise']
+    ).concat('Drag or use the arrow keys to look around').map((t) => `<li>${t}</li>`).join('');
+    this.modeBtn.textContent = keys ? 'Use on-screen buttons' : 'Use the keyboard';
     if (remember) {
       try {
         localStorage.setItem(MODE_KEY, this.opts.controls);
@@ -137,10 +157,58 @@ export class RubiksCaptcha {
   }
 
   destroy() {
+    this.close();
     cancelAnimationFrame(this._raf);
-    this._unbind();
+    this._unbind?.();
     this.gl?.dispose();
-    this.el.remove();
+    this.el?.remove();
+    this.box.remove();
+  }
+
+  _buildBox() {
+    const box = (this.box = document.createElement('div'));
+    box.className = `rcap-box rcap--${this.opts.theme}`;
+    box.innerHTML = `<button type="button" class="rcap-check" role="checkbox" aria-checked="false" aria-label="I'm not a robot"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4.5 12.5l5 5L20 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>I'm not a robot</span><input type="hidden">`;
+    this.check = box.querySelector('button');
+    this.input = box.querySelector('input');
+    this.input.name = this.opts.inputName;
+    box.addEventListener('click', () => this.open());
+    this._docListeners = [
+      [document, 'pointerdown', (e) => !this.el.contains(e.target) && !box.contains(e.target) && this.close()],
+      [document, 'keydown', (e) => e.key === 'Escape' && this.close()],
+      [window, 'resize', () => this._place()],
+      [window, 'scroll', () => this._place()],
+    ];
+    this.root.appendChild(box);
+  }
+
+  _ensurePanel() {
+    if (this.el) return;
+    this._buildDom();
+    this.gl = createRenderer(this.canvas, createSolvedCube().cubies);
+    if (this.gl) {
+      this.gl.resize(Math.round(this.opts.size * Math.min(devicePixelRatio || 1, 2)));
+      this.gl.onRestore = () => this._requestFrame();
+    } else {
+      this.el.querySelector('.rcap-stage').textContent = 'This check needs WebGL, which this browser has turned off.';
+    }
+    this._bindEvents();
+    this._changed();
+  }
+
+  // Float the panel under the box, or above it when there's no room below.
+  _place() {
+    if (!this.el || this.el.hidden) return;
+    const b = this.box.getBoundingClientRect(), p = this.el.getBoundingClientRect(), m = 8;
+    let top = b.bottom + m;
+    if (top + p.height > innerHeight - m && b.top - m - p.height >= m) top = b.top - m - p.height;
+    this.el.style.top = `${Math.max(m, top)}px`;
+    this.el.style.left = `${Math.max(m, Math.min(b.left, innerWidth - p.width - m))}px`;
+  }
+
+  _setChecked(on) {
+    this.check.setAttribute('aria-checked', String(on));
+    this.box.classList.toggle('rcap-box--checked', on);
   }
 
   _start(scramble) {
@@ -148,8 +216,9 @@ export class RubiksCaptcha {
     this.scramble.forEach(parseMove);
     this.solved = false;
     this.queue = [];
-    this.el.classList.remove('rcap--solved');
+    this.el?.classList.remove('rcap--solved');
     this.input.value = '';
+    this._setChecked(false);
     this.reset();
   }
 
@@ -196,19 +265,22 @@ export class RubiksCaptcha {
     const res = this.getResponse();
     this.input.value = JSON.stringify(res.token ? { token: res.token, moves: res.moves } : res);
     this.input.dispatchEvent(new Event('change', { bubbles: true }));
+    this._setChecked(true);
+    setTimeout(() => this.close(), 900);
     this.opts.onSuccess?.(res);
   }
 
   _changed() {
     const n = this.moves.length;
     this.countEl.textContent = this.solved ? `Solved in ${plural(n)}` : plural(n);
-    for (const b of this.el.querySelectorAll('.rcap-moves button,.rcap-actions button')) b.disabled = this.solved;
+    for (const b of this.el.querySelectorAll('.rcap-moves button')) b.disabled = this.solved;
     this._requestFrame();
   }
 
   _buildDom() {
     const el = (this.el = document.createElement('div'));
-    el.className = `rcap rcap--${this.opts.theme}`;
+    el.className = `rcap rcap-panel rcap--${this.opts.theme}`;
+    el.hidden = true;
     el.tabIndex = 0;
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', "Rubik's cube verification");
@@ -219,22 +291,15 @@ export class RubiksCaptcha {
 <div class="rcap-stage"><canvas class="rcap-canvas" aria-hidden="true"></canvas>
 ${this.opts.cameraControls ? `<div class="rcap-view">${[['up', 'Tilt view up', '&#9650;'], ['left', 'Rotate view left', '&#9664;'], ['home', 'Reset view', '&#9679;'], ['right', 'Rotate view right', '&#9654;'], ['down', 'Tilt view down', '&#9660;']]
       .map(([v, l, t]) => btn(`data-view="${v}"`, l, t)).join('')}</div>` : ''}
-<div class="rcap-hint" aria-hidden="true">Click here, then type</div>
 <div class="rcap-done" aria-hidden="true"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Verified</div></div>
-<div class="rcap-keys"><span>${FACE_ORDER.map((f) => `<kbd style="--face:${STICKER_HEX[FACES[f].color]}">${f}</kbd>`).join('')}</span><span>turn that face clockwise</span>
-<span><kbd>Shift</kbd> + face</span><span>turn it the other way</span>
-<span><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&rarr;</kbd><kbd>&darr;</kbd></span><span>look around, or drag</span>
-<span><kbd>Backspace</kbd></span><span>undo</span></div>
 <div class="rcap-moves">${FACE_ORDER.map((f) => `<div class="rcap-face" style="--face:${STICKER_HEX[FACES[f].color]}"><span><i></i>${f}</span>${btn(`data-move="${f}" title="${f} (key ${f})"`, `Turn ${FACE_NAMES[f]} face clockwise`, '&#8635;')}${btn(`data-move="${f}'" title="${f}' (Shift+${f})"`, `Turn ${FACE_NAMES[f]} face counter-clockwise`, '&#8634;')}</div>`).join('')}</div>
-<div class="rcap-foot"><span class="rcap-count" aria-live="polite"></span><span class="rcap-actions">${btn('data-action="mode"', 'Switch controls', '')}${btn('data-action="undo"', 'Undo', 'Undo')}${btn('data-action="reset"', 'Reset', 'Reset')}</span></div>
-<input type="hidden">`;
+<div class="rcap-foot"><span class="rcap-count" aria-live="polite"></span><span class="rcap-help"><button type="button" class="rcap-link" aria-haspopup="true">Controls</button><span class="rcap-pop" role="tooltip"><ul></ul><button type="button" class="rcap-link" data-action="mode"></button></span></span></div>`;
     this.canvas = el.querySelector('canvas');
     this.countEl = el.querySelector('.rcap-count');
-    this.input = el.querySelector('input');
-    this.input.name = this.opts.inputName;
     this.modeBtn = el.querySelector('[data-action=mode]');
+    this.helpList = el.querySelector('.rcap-pop ul');
     this.setControls(this.opts.controls);
-    this.root.appendChild(el);
+    document.body.appendChild(el);
   }
 
   _moveView(axis, angle, to) {
@@ -279,8 +344,6 @@ ${this.opts.cameraControls ? `<div class="rcap-view">${[['up', 'Tilt view up', '
       if (!b || b.disabled) return;
       const { move, action, view } = b.dataset;
       if (move) this.turn(move);
-      else if (action === 'undo') this.undo();
-      else if (action === 'reset') this.reset();
       else if (action === 'mode') {
         this.setControls(this.opts.controls === 'buttons' ? 'keyboard' : 'buttons', true);
         if (this.opts.controls === 'keyboard') el.focus({ preventScroll: true });
@@ -291,10 +354,6 @@ ${this.opts.cameraControls ? `<div class="rcap-view">${[['up', 'Tilt view up', '
     const arrows = { ArrowLeft: views.left, ArrowRight: views.right, ArrowUp: views.up, ArrowDown: views.down };
     const onKey = (e) => {
       if (!this.opts.keyboard || e.metaKey || e.altKey || e.repeat) return;
-      if ((e.ctrlKey && e.key.toLowerCase() === 'z') || e.key === 'Backspace') {
-        e.preventDefault();
-        return this.undo();
-      }
       if (e.ctrlKey) return;
       const k = e.key.toUpperCase();
       if (FACES[k]) {

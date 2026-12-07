@@ -42,6 +42,9 @@ export declare class RubiksCaptcha {
   readonly solved: boolean;
   readonly scramble: Move[];
   readonly moves: Move[];
+  /** Pop the cube up, as clicking the "I'm not a robot" box does. */
+  open(): void;
+  close(): void;
   turn(move: Move): void;
   undo(): void;
   /** Back to the scrambled start position. */

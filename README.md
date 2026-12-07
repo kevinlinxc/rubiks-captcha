@@ -1,6 +1,6 @@
 # rubiks-captcha
 
-A captcha widget that shows a scrambled 3D Rubik's cube. The user passes by solving it with the keyboard (the default, with an on-screen key guide) or with on-screen face buttons. They can orbit the cube freely in any direction to check F2L slots and the bottom layer. Your server picks the scramble and replays the user's moves to verify. 7.2 kB gzipped, no dependencies.
+A captcha widget that shows a scrambled 3D Rubik's cube. It looks like an ordinary "I'm not a robot" checkbox until the user clicks it. Then a cube pops up, and they pass by solving it with the keyboard (the default) or with on-screen face buttons. A small Controls hover lists the keys and has the switch to buttons. The box ticks once the cube is solved. They can orbit the cube freely in any direction to check F2L slots and the bottom layer. Your server picks the scramble and replays the user's moves to verify. 7.2 kB gzipped, no dependencies.
 
 ## Install
 
@@ -71,13 +71,13 @@ Without `isNonceUsed`, a solved token can be replayed until it expires.
 | `inputName` | `rubiks-captcha-response` | Name of the hidden field |
 | `theme` | `light` | `light` or `dark` |
 | `size` | `260` | Size of the cube area, in CSS px |
-| `keyboard` | `true` | While the widget has focus: U/D/L/R/F/B turn faces, Shift turns them the other way, Backspace or Ctrl+Z undoes, and the arrow keys orbit the view |
+| `keyboard` | `true` | While the widget has focus: U/D/L/R/F/B turn faces, Shift turns them the other way, and the arrow keys orbit the view |
 | `controls` | `keyboard` | Which controls show first: `keyboard` (a key guide) or `buttons` (12 face buttons). The user can switch with the button in the footer. Their switch is remembered in that browser and wins over this option. |
 | `cameraControls` | `false` | Show an on-screen camera pad (rotate, tilt, reset view). Dragging and the arrow keys orbit the view either way. |
 | `onSuccess(res)` | | `res = { token, scramble, moves }` |
 | `onMove(info)` | | `info = { move, moves, solved }` |
 
-Instance methods: `reset()`, `undo()`, `turn(move)`, `setChallenge({ scramble, token })`, `setControls(mode, remember?)`, `getResponse()`, `destroy()`.
+Instance methods: `open()`, `close()`, `turn(move)`, `undo()`, `reset()`, `setChallenge({ scramble, token })`, `setControls(mode, remember?)`, `getResponse()`, `destroy()`. The widget has no Undo or Reset buttons, but `undo()` and `reset()` stay available to code.
 
 TypeScript types ship with the package for `rubiks-captcha`, `rubiks-captcha/core` and `rubiks-captcha/server`. `Move` is a literal union, so `turn('X')` is a type error.
 
