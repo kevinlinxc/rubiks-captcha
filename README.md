@@ -98,7 +98,7 @@ The pure cube engine (`applyMoves`, `isSolved`, `checkSolution`, `generateScramb
 
 ```bash
 npm install
-npm run dev       # demo page at http://localhost:5173
+npm run dev       # demo page at http://localhost:3006
 npm test          # engine + server tests (node --test)
 npm run build     # dist/rubiks-captcha.js (ESM) and dist/rubiks-captcha.iife.js (standalone)
 npm run example   # end-to-end server example at http://localhost:8787
