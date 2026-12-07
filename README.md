@@ -1,6 +1,6 @@
 # rubiks-captcha
 
-A captcha widget that shows a scrambled 3D Rubik's cube. It looks like an ordinary "I'm not a robot" checkbox until the user clicks it. Then a cube pops up, and they pass by solving it with the keyboard (the default) or with on-screen face buttons. A small Controls hover lists the keys and has the switch to buttons. The box ticks once the cube is solved. They can orbit the cube freely in any direction to check F2L slots and the bottom layer. Your server picks the scramble and replays the user's moves to verify. 7.2 kB gzipped, no dependencies.
+A captcha widget that shows a scrambled 3D Rubik's cube. It looks like an ordinary "I'm not a robot" checkbox until the user clicks it. Then a cube pops up, and they pass by solving it with the keyboard (the default) or with on-screen face buttons. A small Controls hover lists the keys and has the switch to buttons. The box ticks once the cube is solved. They can orbit the cube freely in any direction to check F2L slots and the bottom layer. Your server picks the scramble and replays the user's moves to verify. 8.8 kB gzipped, no dependencies.
 
 ## Install
 
