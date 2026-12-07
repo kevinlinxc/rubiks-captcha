@@ -1,16 +1,3 @@
-// Server-side helpers (Node only). The browser widget can check itself, but a
-// captcha only means something when the server picks the scramble and replays
-// the user's moves. Flow:
-//
-//   1. Server: const { scramble, token } = createChallenge({ secret })
-//   2. Client: renderCaptcha(el, { scramble, token, onSuccess })
-//      -> the widget posts { token, moves } in a hidden form field
-//   3. Server: verifySolution({ secret, token, moves }) -> { ok, reason }
-//
-// The token is stateless (HMAC-signed, with an expiry). To stop a solved
-// token being reused, store the returned `nonce` until `expiresAt` and reject
-// repeats; verifySolution accepts an `isNonceUsed` callback for that.
-
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { DEFAULT_SCRAMBLE_LENGTH, checkSolution, generateScramble } from './core.js';
 

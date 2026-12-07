@@ -1,13 +1,10 @@
-// End-to-end example with no framework: `npm run example`, then open
-// http://localhost:8787. The server picks the scramble, the widget posts the
-// moves in a hidden field, and the server replays them before accepting.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createChallenge, verifySolution } from '../src/server.js';
 
 const SECRET = process.env.CAPTCHA_SECRET ?? 'dev-only-secret-change-me';
 const PORT = Number(process.env.PORT ?? 8787);
-const usedNonces = new Map(); // nonce -> expiresAt. Use Redis or a DB table in production.
+const usedNonces = new Map();
 const isNonceUsed = (nonce, expiresAt) => {
   for (const [n, e] of usedNonces) if (e < Date.now()) usedNonces.delete(n);
   if (usedNonces.has(nonce)) return true;

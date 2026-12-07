@@ -79,9 +79,7 @@ test('opposite faces commute', () => {
   }
 });
 
-test('solved check ignores twisted centres (a 3x3 cannot show them)', () => {
-  // (R L' U2 R' L)... simpler: U four times with a sticker-identical result is
-  // trivial, so twist the U centre 180deg with a known algorithm instead.
+test('solved check ignores twisted centres', () => {
   const twist = "U R L U U R' L' U R L U U R' L'".split(' ');
   const cube = applyMoves(createSolvedCube(), twist);
   const centre = cube.cubies.find((c) => c.pos.join() === '0,1,0');

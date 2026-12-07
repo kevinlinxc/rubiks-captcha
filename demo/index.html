@@ -19,7 +19,6 @@
 <body>
   <main>
     <h1>rubiks-captcha</h1>
-    <p>Client-only demo: the scramble is generated in the browser. In production, get the scramble and token from <code>createChallenge()</code> on your server (see <code>examples/server.mjs</code>).</p>
     <div class="row">
       <form id="signup">
         <input type="email" placeholder="you@example.com" required />
@@ -43,7 +42,7 @@
         document.getElementById('out').textContent = JSON.stringify(res, null, 2);
       },
     });
-    window.captchaDark = renderCaptcha('#captcha-dark', { theme: 'dark' });
+    window.captchaDark = renderCaptcha('#captcha-dark', { theme: 'dark', controls: 'buttons', cameraControls: true });
     document.getElementById('signup').addEventListener('submit', (e) => {
       e.preventDefault();
       alert('Form data: ' + new URLSearchParams(new FormData(e.target)).toString());

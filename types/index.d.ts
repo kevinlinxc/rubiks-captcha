@@ -1,0 +1,56 @@
+import type { Move } from './core.js';
+export * from './core.js';
+
+export interface CaptchaResponse {
+  /** The token from createChallenge, or null in client-only mode. */
+  token: string | null;
+  scramble: Move[];
+  moves: Move[];
+}
+
+export interface CaptchaOptions {
+  /** Scramble to show, usually from createChallenge(). Random if omitted. */
+  scramble?: readonly Move[];
+  /** Token from createChallenge(); echoed back in the response. */
+  token?: string;
+  /** Quarter turns for a client-side scramble when `scramble` is omitted. Default 25. */
+  scrambleLength?: number;
+  /** Name of the hidden form field that receives the response. Default "rubiks-captcha-response". */
+  inputName?: string;
+  theme?: 'light' | 'dark';
+  /** Size of the cube area in CSS px. Default 260. */
+  size?: number;
+  /** Accept U/D/L/R/F/B (Shift for prime), arrows and Backspace while focused. Default true. */
+  keyboard?: boolean;
+  /**
+   * Which controls to show first: a keyboard guide, or on-screen face buttons.
+   * The user can switch; a switch is remembered in this browser and wins over
+   * this option next time. Default "keyboard".
+   */
+  controls?: 'keyboard' | 'buttons';
+  /**
+   * Show the on-screen camera pad (rotate/tilt/reset view). Dragging the cube
+   * and the arrow keys always orbit the view. Default false.
+   */
+  cameraControls?: boolean;
+  onSuccess?: (response: CaptchaResponse) => void;
+  onMove?: (info: { move: Move; moves: Move[]; solved: boolean }) => void;
+}
+
+export declare class RubiksCaptcha {
+  constructor(root: Element, options?: CaptchaOptions);
+  readonly solved: boolean;
+  readonly scramble: Move[];
+  readonly moves: Move[];
+  turn(move: Move): void;
+  undo(): void;
+  /** Back to the scrambled start position. */
+  reset(): void;
+  setChallenge(challenge?: { scramble?: readonly Move[]; token?: string }): void;
+  /** Switch controls; pass remember=true to save it as the user's preference. */
+  setControls(mode: 'keyboard' | 'buttons', remember?: boolean): void;
+  getResponse(): CaptchaResponse | null;
+  destroy(): void;
+}
+
+export declare function renderCaptcha(target: Element | string, options?: CaptchaOptions): RubiksCaptcha;

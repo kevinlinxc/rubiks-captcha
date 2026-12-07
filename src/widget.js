@@ -16,29 +16,44 @@ import { injectStyles } from './styles.js';
 const FACE_NAMES = { U: 'top', D: 'bottom', L: 'left', R: 'right', F: 'front', B: 'back' };
 const FACE_ORDER = ['U', 'F', 'R', 'D', 'B', 'L'];
 const TURN_MS = 170;
-const FAST_TURN_MS = 80; // when several turns are queued
+const FAST_TURN_MS = 80;
 const VIEW_MS = 260;
-const DEFAULT_VIEW = { az: Math.PI / 5, el: Math.PI / 6 };
-const EL_LIMIT = Math.PI / 2 - 0.05;
+const CAM_DIST = 11;
+const MODE_KEY = 'rubiks-captcha-controls';
 
 const ease = (t) => t * t * (3 - 2 * t);
-const clampEl = (el) => Math.max(-EL_LIMIT, Math.min(EL_LIMIT, el));
+
+// Camera orientation is a quaternion [x, y, z, w], so the view can orbit
+// freely in every direction with no pole to get stuck on.
+const qmul = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+const qaxis = (v, a) => [...v.map((x) => x * Math.sin(a / 2)), Math.cos(a / 2)];
+const qnorm = (q) => q.map((x) => x / Math.hypot(...q));
+const qrot = ([x, y, z, w], v) => {
+  const t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])];
+  return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]];
+};
+const slerp = (a, b, t) => {
+  let d = a.reduce((s, x, i) => s + x * b[i], 0);
+  if (d < 0) (b = b.map((x) => -x)), (d = -d);
+  if (d > 0.9995) return qnorm(a.map((x, i) => x + (b[i] - x) * t));
+  const th = Math.acos(d), s = Math.sin(th);
+  return a.map((x, i) => (x * Math.sin((1 - t) * th) + b[i] * Math.sin(t * th)) / s);
+};
+const HOME = qmul(qaxis([0, 1, 0], Math.PI / 5), qaxis([1, 0, 0], -Math.PI / 6));
+
+function savedMode() {
+  try {
+    const saved = localStorage.getItem(MODE_KEY);
+    if (saved === 'keyboard' || saved === 'buttons') return saved;
+  } catch {}
+}
 const plural = (n) => `${n} move${n === 1 ? '' : 's'}`;
 
-/**
- * Mount a Rubik's cube captcha in `target` (an element or a selector).
- *
- * Options:
- *   scramble        moves to scramble with, e.g. ["R", "U'", ...] (from createChallenge)
- *   token           opaque challenge token from createChallenge, echoed back in the response
- *   scrambleLength  quarter turns for a client-side scramble when no `scramble` is given (default 25)
- *   inputName       name of the hidden form field that receives the response (default "rubiks-captcha-response")
- *   theme           "light" | "dark" (default "light")
- *   size            cube area size in CSS px (default 260)
- *   keyboard        U/D/L/R/F/B (+Shift for prime) when the widget has focus (default true)
- *   onSuccess(res)  called once solved; res = { token, scramble, moves }
- *   onMove(info)    called after each turn; info = { move, moves, solved }
- */
 export function renderCaptcha(target, options = {}) {
   const root = typeof target === 'string' ? document.querySelector(target) : target;
   if (!root) throw new Error('rubiks-captcha: target element not found');
@@ -53,10 +68,13 @@ export class RubiksCaptcha {
       theme: 'light',
       size: 260,
       keyboard: true,
+      controls: 'keyboard',
+      cameraControls: false,
       ...options,
     };
+    this.opts.controls = savedMode() ?? this.opts.controls;
     this.root = root;
-    this.view = { ...DEFAULT_VIEW };
+    this.view = HOME;
     this._tasks = new Set();
     this._raf = 0;
     this._reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)');
@@ -74,9 +92,6 @@ export class RubiksCaptcha {
     this._start(this.opts.scramble);
   }
 
-  // ---------- public API ----------
-
-  /** Back to the scrambled start position (same scramble). */
   reset() {
     if (this.solved) return;
     this._cancelTurns();
@@ -85,7 +100,6 @@ export class RubiksCaptcha {
     this._changed();
   }
 
-  /** Replace the challenge, e.g. with a fresh one from the server. */
   setChallenge({ scramble, token } = {}) {
     this.opts.token = token;
     this._start(scramble);
@@ -104,6 +118,19 @@ export class RubiksCaptcha {
     this._pump();
   }
 
+  /** "keyboard" or "buttons". `remember` saves it as this browser's preference. */
+  setControls(mode, remember = false) {
+    this.opts.controls = mode === 'buttons' ? 'buttons' : 'keyboard';
+    this.el.classList.toggle('rcap--buttons', mode === 'buttons');
+    this.el.classList.toggle('rcap--keys', mode !== 'buttons');
+    this.modeBtn.textContent = mode === 'buttons' ? 'Use keyboard' : 'Use buttons';
+    if (remember) {
+      try {
+        localStorage.setItem(MODE_KEY, this.opts.controls);
+      } catch {}
+    }
+  }
+
   getResponse() {
     if (!this.solved) return null;
     return { token: this.opts.token ?? null, scramble: this.scramble, moves: [...this.moves] };
@@ -116,11 +143,9 @@ export class RubiksCaptcha {
     this.el.remove();
   }
 
-  // ---------- state ----------
-
   _start(scramble) {
     this.scramble = scramble ? [...scramble] : generateScramble(this.opts.scrambleLength);
-    this.scramble.forEach(parseMove); // validate early
+    this.scramble.forEach(parseMove);
     this.solved = false;
     this.queue = [];
     this.el.classList.remove('rcap--solved');
@@ -181,8 +206,6 @@ export class RubiksCaptcha {
     this._requestFrame();
   }
 
-  // ---------- DOM ----------
-
   _buildDom() {
     const el = (this.el = document.createElement('div'));
     el.className = `rcap rcap--${this.opts.theme}`;
@@ -193,30 +216,31 @@ export class RubiksCaptcha {
     const btn = (attr, label, text) => `<button type="button" ${attr} aria-label="${label}">${text}</button>`;
     el.innerHTML = `
 <div class="rcap-title">Solve the cube</div>
-<div class="rcap-sub">Turn the faces until each side is one colour.</div>
 <div class="rcap-stage"><canvas class="rcap-canvas" aria-hidden="true"></canvas>
-<div class="rcap-view">${[['up', 'Tilt view up', '&#9650;'], ['left', 'Rotate view left', '&#9664;'], ['home', 'Reset view', '&#9679;'], ['right', 'Rotate view right', '&#9654;'], ['down', 'Tilt view down', '&#9660;']]
-      .map(([v, l, t]) => btn(`data-view="${v}"`, l, t)).join('')}</div>
+${this.opts.cameraControls ? `<div class="rcap-view">${[['up', 'Tilt view up', '&#9650;'], ['left', 'Rotate view left', '&#9664;'], ['home', 'Reset view', '&#9679;'], ['right', 'Rotate view right', '&#9654;'], ['down', 'Tilt view down', '&#9660;']]
+      .map(([v, l, t]) => btn(`data-view="${v}"`, l, t)).join('')}</div>` : ''}
+<div class="rcap-hint" aria-hidden="true">Click here, then type</div>
 <div class="rcap-done" aria-hidden="true"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Verified</div></div>
+<div class="rcap-keys"><span>${FACE_ORDER.map((f) => `<kbd style="--face:${STICKER_HEX[FACES[f].color]}">${f}</kbd>`).join('')}</span><span>turn that face clockwise</span>
+<span><kbd>Shift</kbd> + face</span><span>turn it the other way</span>
+<span><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&rarr;</kbd><kbd>&darr;</kbd></span><span>look around, or drag</span>
+<span><kbd>Backspace</kbd></span><span>undo</span></div>
 <div class="rcap-moves">${FACE_ORDER.map((f) => `<div class="rcap-face" style="--face:${STICKER_HEX[FACES[f].color]}"><span><i></i>${f}</span>${btn(`data-move="${f}" title="${f} (key ${f})"`, `Turn ${FACE_NAMES[f]} face clockwise`, '&#8635;')}${btn(`data-move="${f}'" title="${f}' (Shift+${f})"`, `Turn ${FACE_NAMES[f]} face counter-clockwise`, '&#8634;')}</div>`).join('')}</div>
-<div class="rcap-foot"><span class="rcap-count" aria-live="polite"></span><span class="rcap-actions">${btn('data-action="undo"', 'Undo', 'Undo')}${btn('data-action="reset"', 'Reset', 'Reset')}</span></div>
+<div class="rcap-foot"><span class="rcap-count" aria-live="polite"></span><span class="rcap-actions">${btn('data-action="mode"', 'Switch controls', '')}${btn('data-action="undo"', 'Undo', 'Undo')}${btn('data-action="reset"', 'Reset', 'Reset')}</span></div>
 <input type="hidden">`;
     this.canvas = el.querySelector('canvas');
     this.countEl = el.querySelector('.rcap-count');
     this.input = el.querySelector('input');
     this.input.name = this.opts.inputName;
+    this.modeBtn = el.querySelector('[data-action=mode]');
+    this.setControls(this.opts.controls);
     this.root.appendChild(el);
   }
 
-  // ---------- view + loop ----------
-
-  _moveView(dAz, dEl, to) {
-    const from = { ...this.view };
-    to ??= { az: from.az + dAz, el: clampEl(from.el + dEl) };
-    this._animate(this._reduced?.matches ? 0 : VIEW_MS, (t) => {
-      const k = ease(t);
-      this.view = { az: from.az + (to.az - from.az) * k, el: from.el + (to.el - from.el) * k };
-    });
+  _moveView(axis, angle, to) {
+    const from = this.view;
+    to ??= qnorm(qmul(from, qaxis(axis, angle)));
+    this._animate(this._reduced?.matches ? 0 : VIEW_MS, (t) => (this.view = slerp(from, to, ease(t))));
   }
 
   _animate(ms, step, done) {
@@ -240,16 +264,15 @@ export class RubiksCaptcha {
         task.done?.();
       }
     }
-    this.gl.draw(this.cube, this.view, this.active?.anim);
+    const cam = { eye: qrot(this.view, [0, 0, CAM_DIST]), up: qrot(this.view, [0, 1, 0]) };
+    this.gl.draw(this.cube, cam, this.active?.anim);
     if (this._tasks.size) this._requestFrame();
   }
 
-  // ---------- input ----------
-
   _bindEvents() {
     const { el, canvas } = this;
-    const q = Math.PI / 2, tilt = Math.PI / 3;
-    const views = { left: [-q, 0], right: [q, 0], up: [0, -tilt], down: [0, tilt] };
+    const q = Math.PI / 2, X = [1, 0, 0], Y = [0, 1, 0];
+    const views = { left: [Y, -q], right: [Y, q], up: [X, q], down: [X, -q] };
 
     const onClick = (e) => {
       const b = e.target.closest('button');
@@ -258,10 +281,11 @@ export class RubiksCaptcha {
       if (move) this.turn(move);
       else if (action === 'undo') this.undo();
       else if (action === 'reset') this.reset();
-      else if (view === 'home') {
-        const turns = Math.round((this.view.az - DEFAULT_VIEW.az) / (2 * Math.PI));
-        this._moveView(0, 0, { az: DEFAULT_VIEW.az + turns * 2 * Math.PI, el: DEFAULT_VIEW.el });
-      } else if (views[view]) this._moveView(...views[view]);
+      else if (action === 'mode') {
+        this.setControls(this.opts.controls === 'buttons' ? 'keyboard' : 'buttons', true);
+        if (this.opts.controls === 'keyboard') el.focus({ preventScroll: true });
+      } else if (view === 'home') this._moveView(null, 0, HOME);
+      else if (views[view]) this._moveView(...views[view]);
     };
 
     const arrows = { ArrowLeft: views.left, ArrowRight: views.right, ArrowUp: views.up, ArrowDown: views.down };
@@ -282,16 +306,17 @@ export class RubiksCaptcha {
       }
     };
 
-    // Drag on the canvas to orbit the view.
     let drag = null;
     const onDown = (e) => {
-      drag = { x: e.clientX, y: e.clientY, view: { ...this.view } };
+      drag = { x: e.clientX, y: e.clientY };
       canvas.setPointerCapture(e.pointerId);
+      el.focus({ preventScroll: true });
     };
     const onMove = (e) => {
       if (!drag) return;
-      const k = Math.PI / this.opts.size;
-      this.view = { az: drag.view.az - (e.clientX - drag.x) * k, el: clampEl(drag.view.el + (e.clientY - drag.y) * k) };
+      const k = Math.PI / this.opts.size, dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag = { x: e.clientX, y: e.clientY };
+      this.view = qnorm(qmul(qmul(this.view, qaxis(Y, -dx * k)), qaxis(X, -dy * k)));
       this._requestFrame();
     };
     const onUp = () => (drag = null);

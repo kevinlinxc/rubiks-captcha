@@ -1,6 +1,3 @@
-// Tiny purpose-built WebGL renderer for the cube: one shader, one vertex
-// buffer, 26 draw calls, no dependencies. Renders only when asked.
-
 const STICKER_RGB = {
   white: [0.96, 0.96, 0.95],
   yellow: [1, 0.84, 0],
@@ -22,7 +19,7 @@ void main(){vec3 c=vc;if(vt.z>0.){float a=texture2D(T,vt.xy).a*.7;
 c=mix(c,dot(c,vec3(.3,.59,.11))>.6?c*.35:vec3(1.),a);}
 gl_FragColor=vec4(c*(.62+.5*max(dot(normalize(vn),L),0.)),1.);}`;
 
-// ---- minimal column-major mat4 helpers ----
+// Column-major mat4.
 const mul = (a, b) => {
   const o = new Float32Array(16);
   for (let i = 0; i < 4; i++)
@@ -50,7 +47,6 @@ function axisAngle(n, angle) {
     t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1];
 }
 
-// ---- geometry ----
 function quadVerts(out, n, up, half, offset, rgb, label) {
   // Rounded rectangle facing n, `up` is the reading direction for labels.
   const right = cross(up, n), r = half * 0.16, pts = [];
@@ -147,19 +143,17 @@ export function createRenderer(canvas, cubies) {
       canvas.width = canvas.height = px;
     },
     /**
-     * cube: current logical cube. view: { az, el }.
+     * cube: current logical cube. cam: { eye, up } in world space, up perpendicular to eye.
      * anim: { normal, angle, test(cubie) } for the layer mid-turn, or null.
      */
-    draw(cube, view, anim) {
+    draw(cube, cam, anim) {
       if (r.lost) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const d = 11, { az, el } = view;
-      const eye = [d * Math.cos(el) * Math.sin(az), d * Math.sin(el), d * Math.cos(el) * Math.cos(az)];
-      gl.uniformMatrix4fv(U.V, false, viewProj(eye, [0, Math.cos(el) >= 0 ? 1 : -1, 0], 0.56, 1));
-      // Key light from above-left of the camera.
-      const fwd = norm(eye), side = norm(cross([0, 1, 0], fwd));
-      gl.uniform3fv(U.L, norm([0, 1, 2].map((i) => fwd[i] * 0.8 - side[i] * 0.4 + (i === 1 ? 0.7 : 0))));
+      const { eye, up } = cam;
+      gl.uniformMatrix4fv(U.V, false, viewProj(eye, up, 0.56, 1));
+      const fwd = norm(eye), side = cross(up, fwd);
+      gl.uniform3fv(U.L, norm([0, 1, 2].map((i) => fwd[i] * 0.8 - side[i] * 0.4 + up[i] * 0.7)));
       const turn = anim && axisAngle(anim.normal, anim.angle);
       for (const c of cube.cubies) {
         const [a, b, e] = c.rot, p = c.pos;

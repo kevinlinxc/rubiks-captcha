@@ -14,14 +14,24 @@
   "main": "./dist/rubiks-captcha.js",
   "module": "./dist/rubiks-captcha.js",
   "exports": {
-    ".": "./dist/rubiks-captcha.js",
-    "./core": "./src/core.js",
-    "./server": "./src/server.js",
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./dist/rubiks-captcha.js"
+    },
+    "./core": {
+      "types": "./types/core.d.ts",
+      "default": "./src/core.js"
+    },
+    "./server": {
+      "types": "./types/server.d.ts",
+      "default": "./src/server.js"
+    },
     "./standalone": "./dist/rubiks-captcha.iife.js"
   },
   "files": [
     "dist",
     "src",
+    "types",
     "README.md"
   ],
   "sideEffects": false,
@@ -37,5 +47,6 @@
   },
   "engines": {
     "node": ">=18"
-  }
+  },
+  "types": "./types/index.d.ts"
 }

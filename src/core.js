@@ -1,12 +1,5 @@
-// Pure Rubik's cube model: no DOM, no WebGL. Safe to use in Node for
-// server-side verification.
-//
-// Right-handed world: R = +x, U = +y, F = +z. The cube is 26 cubies on
-// integer coordinates in {-1, 0, 1}^3. Each cubie has a position and an
-// orientation `rot` (three integer column vectors: where its local x, y and z
-// axes point). Stickers are stored in the cubie's home frame and never change.
-// A turn rotates every cubie in a layer by 90 degrees, all in exact integers,
-// so there is no floating-point drift no matter how many moves are made.
+// R = +x, U = +y, F = +z. `rot` holds where each cubie's local axes point;
+// stickers are stored in the cubie's home frame.
 
 export const FACES = {
   U: { normal: [0, 1, 0], color: 'white' },
@@ -19,8 +12,6 @@ export const FACES = {
 
 export const MOVES = Object.keys(FACES).flatMap((f) => [f, `${f}'`]);
 
-// WCA random-move scrambles for 3x3 were 25 moves; at that length the cube is
-// as mixed as a random-state scramble for any human purpose.
 export const DEFAULT_SCRAMBLE_LENGTH = 25;
 
 const OPPOSITE = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'B', B: 'F' };
@@ -76,7 +67,6 @@ export function createSolvedCube() {
 
 export const inLayer = (c, move) => dot(c.pos, parseMove(move).normal) === 1;
 
-// Mutates and returns the cube.
 export function applyMove(cube, move) {
   const { normal, sign } = parseMove(move);
   for (const c of cube.cubies) {
@@ -92,8 +82,7 @@ export function applyMoves(cube, moves) {
   return cube;
 }
 
-// Solved = all stickers facing the same way share a colour. This ignores
-// centre orientation, which a plain 3x3 can't show.
+// Ignores centre orientation.
 export function isSolved(cube) {
   const seen = {};
   for (const c of cube.cubies) {
@@ -105,9 +94,7 @@ export function isSolved(cube) {
   return true;
 }
 
-// Random-move scramble of `length` quarter turns. No face twice in a row, and
-// no X Y X where Y is X's opposite face (that collapses to X2 Y), so no turns
-// cancel or merge. `random` can be swapped for a CSPRNG (the server does).
+// Skips X X and X Y X (Y opposite X) so no turns cancel or merge.
 export function generateScramble(length = DEFAULT_SCRAMBLE_LENGTH, random = Math.random) {
   if (!Number.isInteger(length) || length < 1) {
     throw new Error('Scramble length must be a positive integer');
@@ -124,9 +111,6 @@ export function generateScramble(length = DEFAULT_SCRAMBLE_LENGTH, random = Math
   }
 }
 
-// Replays scramble + solution from a solved cube and reports whether it ends
-// solved. Rejects anything that isn't a list of valid moves. A full scramble
-// takes a beginner a few hundred quarter turns, so the cap is generous.
 export function checkSolution(scramble, solution, { maxMoves = 2000 } = {}) {
   if (!Array.isArray(scramble) || !Array.isArray(solution)) return false;
   if (solution.length > maxMoves) return false;
