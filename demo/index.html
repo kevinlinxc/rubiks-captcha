@@ -5,82 +5,304 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>rubiks-captcha demo</title>
   <style>
-    body { font: 15px/1.5 system-ui, sans-serif; margin: 0; background: #f5f5f7; color: #1d1d1f; }
-    body.dark { background: #111114; color: #f2f2f5; }
-    main { padding: 40px 20px; margin-right: 360px; display: flex; flex-direction: column; align-items: center; transition: margin-right .25s; }
-    .row { display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-start; justify-content: center; }
-    #config { position: fixed; top: 0; right: 0; bottom: 0; width: 360px; box-sizing: border-box; overflow-y: auto; padding: 56px 20px 24px;
-      background: #fff; border-left: 1px solid #e2e2e6; transition: transform .25s; }
-    body.dark #config { background: #18181c; border-color: #2c2c32; }
+    /* ---------- page frame ---------- */
+    html, body { margin: 0; }
+    body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f5f7; color: #16171a; }
+    #stage { position: relative; min-height: 100vh; box-sizing: border-box; display: grid; place-items: center; padding: 56px 24px; margin-right: 360px; overflow: hidden; transition: margin-right .25s; }
+    body.cfg-hidden #stage { margin-right: 0; }
+    @media (max-width: 860px) { #stage { margin-right: 0; } }
+    .bg, .tiles { position: absolute; inset: 0; pointer-events: none; display: none; }
+    .shell { position: relative; display: flex; width: min(100%, 440px); }
+    .art { display: none; }
+    .card { flex: 1; min-width: 0; box-sizing: border-box; }
+    form { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+    form[hidden] { display: none; }
+    .head h1 { margin: 10px 0 4px; font-size: 26px; line-height: 1.15; letter-spacing: -.02em; }
+    .head h1 em { font-style: inherit; }
+    .head p { margin: 0; opacity: .65; font-size: 14px; }
+    .logo { display: inline-grid; grid-template-columns: repeat(3, 7px); gap: 2px; }
+    .logo i { width: 7px; height: 7px; border-radius: 2px; background: currentColor; opacity: .85; }
+    .logo i:nth-child(1) { background: #c91a33; opacity: 1; } .logo i:nth-child(5) { background: #00a366; opacity: 1; } .logo i:nth-child(9) { background: #0d5cc7; opacity: 1; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; }
+    .pair > .field { min-width: 0; }
+    .field input { box-sizing: border-box; width: 100%; font: inherit; font-size: 15px; font-weight: 400; color: inherit; min-width: 0; outline: none; transition: border-color .15s, box-shadow .15s, background .15s; }
+    .field input::placeholder { color: transparent; }
+    #captcha .rcap-box { display: flex; }
+    button[type=submit] { font: inherit; font-weight: 600; cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s, opacity .2s; }
+    button[type=submit]:disabled { cursor: not-allowed; opacity: .45; }
+    .fine { margin: 0; font-size: 13px; opacity: .6; text-align: center; }
+    .fine a { color: inherit; }
+    #welcome h2 { margin: 12px 0 6px; font-size: 24px; letter-spacing: -.02em; }
+    #welcome p { margin: 4px 0; opacity: .75; }
+    #welcome .tick { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #1f9d55; color: #fff; animation: pop .5s cubic-bezier(.34,1.56,.64,1) both; }
+    #welcome > :not(.tick) { animation: rise .5s cubic-bezier(.2,.7,.2,1) .12s both; }
+
+    /* ---------- entrance (replayed on design switch) ---------- */
+    .anim .card { animation: var(--card-enter, cardIn) .7s cubic-bezier(.2,.7,.2,1) both; }
+    .anim [style*="--i"] { animation: var(--enter, rise) var(--dur, .6s) var(--ease, cubic-bezier(.2,.7,.2,1)) both; animation-delay: calc(var(--i) * var(--step, 70ms) + 180ms); }
+    @keyframes cardIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+    @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+    @keyframes blurIn { from { opacity: 0; filter: blur(8px); transform: translateY(6px); } to { opacity: 1; filter: none; transform: none; } }
+    @keyframes spring { from { opacity: 0; transform: scale(.88) translateY(16px); } to { opacity: 1; transform: none; } }
+    @keyframes slam { 0% { opacity: 0; transform: translate(-10px, -18px); } 60% { opacity: 1; transform: translate(2px, 3px); } 100% { opacity: 1; transform: none; } }
+    @keyframes reveal { from { clip-path: inset(0 0 100% 0); transform: translateY(18px); } to { clip-path: none; transform: none; } }
+    @keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+    @keyframes drift { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(var(--dx), var(--dy)) scale(1.12); } }
+    @keyframes float { 0%, 100% { transform: rotate(-12deg) translateY(0); } 50% { transform: rotate(-8deg) translateY(-10px); } }
+    @keyframes tile { from { opacity: 0; transform: scale(.3); } to { opacity: .2; transform: none; } }
+    @keyframes type { from { width: 0; } }
+    @keyframes caret { 50% { border-color: transparent; } }
+    @keyframes sweep { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+    @media (prefers-reduced-motion: reduce) { .anim *, .bg *, .tiles *, .art * { animation: none !important; } }
+
+    /* ---------- 1 Classic ---------- */
+    .f1 { background: #f4f5f7; }
+    .f1 .card { background: #fff; border-radius: 18px; padding: 36px; box-shadow: 0 1px 2px rgba(16,24,40,.05), 0 24px 48px -12px rgba(16,24,40,.12); }
+    .f1 .field input { padding: 11px 12px; border: 1px solid #d9dbe1; border-radius: 10px; background: #fff; }
+    .f1 .field input:focus { border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59,130,246,.15); }
+    .f1 button[type=submit] { padding: 12px; border: 0; border-radius: 10px; background: #111; color: #fff; }
+    .f1 button[type=submit]:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,0,0,.18); }
+
+    /* ---------- 2 Split ---------- */
+    .f2 { background: #eef0f5; }
+    .f2 .shell { width: min(100%, 940px); border-radius: 24px; overflow: hidden; background: #fff; box-shadow: 0 30px 70px -20px rgba(20,30,70,.25); }
+    .f2 .art { display: flex; flex: 0 0 44%; position: relative; color: #fff; padding: 44px; box-sizing: border-box; overflow: hidden;
+      background: radial-gradient(circle at 20% 10%, #4f7cff, transparent 55%), radial-gradient(circle at 90% 90%, #00a366, transparent 50%), #1b2a6b; }
+    .anim.f2 .art { animation: wipe .9s cubic-bezier(.7,0,.2,1) both; }
+    .f2 .art-in { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; }
+    .f2 .art h2 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.02em; }
+    .f2 .art p { margin: 0; opacity: .75; }
+    .f2 .mini { position: absolute; top: 44px; right: 44px; display: grid; grid-template-columns: repeat(3, 34px); gap: 6px; padding: 8px; border-radius: 12px; background: rgba(0,0,0,.35); animation: float 6s ease-in-out infinite; }
+    .f2 .mini i { height: 34px; border-radius: 6px; }
+    .f2 .card { padding: 48px 44px; }
+    .anim.f2 .card { --card-enter: fade; }
+    .f2 .field input { padding: 11px 12px; border: 1px solid #dfe2ea; border-radius: 10px; background: #f8f9fc; }
+    .f2 .field input:focus { background: #fff; border-color: #4f7cff; box-shadow: 0 0 0 4px rgba(79,124,255,.15); }
+    .f2 button[type=submit] { padding: 12px; border: 0; border-radius: 10px; background: #1b2a6b; color: #fff; }
+    .f2 button[type=submit]:not(:disabled):hover { background: #26398f; }
+    @media (max-width: 1100px) { .f2 .art { display: none; } .f2 .shell { width: min(100%, 480px); } }
+
+    /* ---------- 3 Editorial ---------- */
+    .f3 { background: #faf7f2; color: #2b2622; --enter: blurIn; --dur: .9s; --step: 90ms; }
+    .f3 .shell { width: min(100%, 460px); }
+    .anim.f3 .card { --card-enter: fade; }
+    .f3 .head h1 { font: 400 44px/1.05 "Iowan Old Style", "Palatino Linotype", Georgia, serif; letter-spacing: -.01em; }
+    .f3 .head h1 em { font-style: italic; }
+    .f3 .head p { font-style: italic; font-family: Georgia, serif; font-size: 16px; }
+    .f3 .logo { display: none; }
+    .f3 form { gap: 22px; }
+    .f3 .field { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+    .f3 .field input { padding: 8px 0; border: 0; border-bottom: 1px solid rgba(43,38,34,.35); border-radius: 0; background: transparent; font-size: 17px; }
+    .f3 .field input:focus { border-bottom-color: #2b2622; box-shadow: 0 1px 0 #2b2622; }
+    .f3 button[type=submit] { padding: 14px; border: 0; border-radius: 0; background: #2b2622; color: #faf7f2; letter-spacing: .14em; text-transform: uppercase; font-size: 12px; }
+    .f3 button[type=submit]:not(:disabled):hover { background: #9a3b23; }
+
+    /* ---------- 4 Glass ---------- */
+    .f4 { background: #0b0b1a; color: #f3f2ff; }
+    .f4 .bg { display: block; }
+    .f4 .bg i { position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%; filter: blur(70px); opacity: .65; animation: drift 14s ease-in-out infinite; }
+    .f4 .bg i:nth-child(1) { left: -10vmax; top: -12vmax; background: #7c3aed; --dx: 8vmax; --dy: 6vmax; }
+    .f4 .bg i:nth-child(2) { right: -12vmax; top: 10vmax; background: #db2777; --dx: -6vmax; --dy: 8vmax; animation-duration: 17s; }
+    .f4 .bg i:nth-child(3) { left: 20vmax; bottom: -20vmax; background: #0ea5e9; --dx: 5vmax; --dy: -7vmax; animation-duration: 20s; }
+    .f4 .card { padding: 36px; border-radius: 24px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+    .f4 .field input { padding: 11px 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 12px; background: rgba(255,255,255,.06); }
+    .f4 .field input:focus { border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.1); }
+    .f4 button[type=submit] { padding: 12px; border: 0; border-radius: 12px; color: #fff; background: linear-gradient(90deg, #7c3aed, #db2777); }
+    .f4 button[type=submit]:not(:disabled):hover { box-shadow: 0 8px 30px rgba(219,39,119,.45); }
+
+    /* ---------- 5 Midnight ---------- */
+    .f5 { background: #070b18; color: #e8ecff; }
+    .f5 .bg { display: block; background-image: linear-gradient(rgba(99,102,241,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(99,102,241,.09) 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(circle at 50% 45%, #000, transparent 70%); -webkit-mask-image: radial-gradient(circle at 50% 45%, #000, transparent 70%); }
+    .anim.f5 .bg { animation: fade 1.4s ease both; }
+    .f5 .card { position: relative; padding: 36px; border-radius: 20px; background: #0b1020; border: 1px solid #1e2747; box-shadow: 0 0 0 1px rgba(99,102,241,.08), 0 30px 80px rgba(8,12,40,.7), 0 0 80px -20px rgba(99,102,241,.45); }
+    .f5 .card::before { content: ""; position: absolute; left: 20%; right: 20%; top: -1px; height: 1px; background: linear-gradient(90deg, transparent, #818cf8, transparent); background-size: 200% 100%; animation: sweep 4s linear infinite; }
+    .f5 .field { color: #aab3dd; }
+    .f5 .field input { padding: 11px 12px; border: 1px solid #1e2747; border-radius: 10px; background: #0e1530; color: #e8ecff; }
+    .f5 .field input:focus { border-color: #6366f1; box-shadow: 0 0 0 4px rgba(99,102,241,.2); }
+    .f5 button[type=submit] { padding: 12px; border: 0; border-radius: 10px; color: #fff; background: #6366f1; box-shadow: 0 0 24px -4px rgba(99,102,241,.7); }
+    .f5 button[type=submit]:not(:disabled):hover { background: #7376f5; }
+
+    /* ---------- 6 Brutalist ---------- */
+    .f6 { background: #f1ede2; color: #111; font-family: ui-monospace, "SF Mono", Menlo, monospace; --enter: slam; --dur: .45s; --ease: ease-out; --step: 80ms; }
+    .anim.f6 .card { --card-enter: slam; }
+    .f6 .card { padding: 32px; background: #fff; border: 3px solid #111; box-shadow: 10px 10px 0 #111; }
+    .f6 .head h1 { text-transform: uppercase; font-size: 30px; font-weight: 900; letter-spacing: -.03em; }
+    .f6 .head p { opacity: .8; }
+    .f6 .field { text-transform: uppercase; font-size: 12px; font-weight: 700; }
+    .f6 .field input { padding: 10px; border: 2px solid #111; border-radius: 0; background: #fff; }
+    .f6 .field input:focus { background: #fff8c4; box-shadow: 4px 4px 0 #111; }
+    .f6 #captcha .rcap-box { border: 2px solid #111; border-radius: 0; box-shadow: 4px 4px 0 #111; }
+    .f6 button[type=submit] { padding: 13px; border: 2px solid #111; border-radius: 0; background: #ffd600; color: #111; text-transform: uppercase; font-weight: 900; box-shadow: 4px 4px 0 #111; }
+    .f6 button[type=submit]:not(:disabled):hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 #111; }
+    .f6 button[type=submit]:not(:disabled):active { transform: translate(4px, 4px); box-shadow: none; }
+
+    /* ---------- 7 Tiles ---------- */
+    .f7 { background: #f6f6f8; }
+    .f7 .tiles { display: grid; grid-template-columns: repeat(auto-fill, 56px); grid-auto-rows: 56px; gap: 8px; padding: 8px; overflow: hidden; mask-image: radial-gradient(circle at 50% 50%, transparent 18%, #000 75%); -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 18%, #000 75%); }
+    .f7 .tiles i { border-radius: 10px; background: var(--c); opacity: .2; }
+    .anim.f7 .tiles i { animation: tile .6s cubic-bezier(.34,1.56,.64,1) both; animation-delay: calc(var(--d) * 1ms); }
+    .f7 .card { padding: 36px; border-radius: 20px; background: rgba(255,255,255,.92); backdrop-filter: blur(8px); box-shadow: 0 30px 60px -20px rgba(0,0,0,.2); }
+    .f7 .field input { padding: 11px 12px; border: 1px solid #e0e0e6; border-radius: 10px; background: #fff; }
+    .f7 .field input:focus { border-color: #00a366; box-shadow: 0 0 0 4px rgba(0,163,102,.15); }
+    .f7 button[type=submit] { padding: 12px; border: 0; border-radius: 10px; color: #fff; background: linear-gradient(90deg, #c91a33, #ff660d 25%, #e0b800 45%, #00a366 65%, #0d5cc7); background-size: 300% 100%; background-position: 100% 0; transition: background-position .8s, opacity .2s; }
+    .f7 button[type=submit]:not(:disabled):hover { background-position: 0 0; }
+
+    /* ---------- 8 Terminal ---------- */
+    .f8 { background: #0b0c0e; color: #d6d6d6; font-family: ui-monospace, "SF Mono", Menlo, monospace; --step: 110ms; --enter: fade; --dur: .25s; }
+    .f8 .shell { width: min(100%, 500px); }
+    .f8 .card { border: 1px solid #2a2c31; border-radius: 10px; background: #111317; padding: 52px 28px 28px; position: relative; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+    .f8 .card::before { content: ""; position: absolute; top: 14px; left: 16px; width: 10px; height: 10px; border-radius: 50%; background: #ff5f57; box-shadow: 16px 0 #febc2e, 32px 0 #28c840; }
+    .f8 .card::after { content: "~/signup"; position: absolute; top: 9px; left: 0; right: 0; text-align: center; font-size: 12px; opacity: .45; }
+    .f8 .logo { display: none; }
+    .f8 .head h1 { font-size: 20px; font-weight: 600; color: #4ade80; white-space: nowrap; overflow: hidden; width: 22ch; border-right: 2px solid #4ade80; }
+    .f8 .head h1::before { content: "$ "; color: #7c7f87; }
+    .anim.f8 .head h1 { animation: type 1.1s steps(22) .2s both, caret .8s step-end infinite; }
+    .f8 .field { font-size: 13px; font-weight: 400; color: #7dd3fc; }
+    .f8 .field span::after { content: ":"; }
+    .f8 .field input { padding: 8px 0; border: 0; border-bottom: 1px dashed #3a3d44; border-radius: 0; background: transparent; color: #f2f2f2; caret-color: #4ade80; }
+    .f8 .field input:focus { border-bottom-color: #4ade80; }
+    .f8 button[type=submit] { padding: 11px 14px; border: 1px solid #4ade80; border-radius: 6px; background: transparent; color: #4ade80; text-align: left; }
+    .f8 button[type=submit]::before { content: "$ "; opacity: .6; }
+    .f8 button[type=submit]:not(:disabled):hover { background: #4ade80; color: #0b0c0e; }
+
+    /* ---------- 9 Pastel ---------- */
+    .f9 { background: linear-gradient(135deg, #fde2e4, #e2ece9 50%, #dfe7fd); color: #2d2a3e; font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; --enter: spring; --dur: .7s; --ease: cubic-bezier(.34,1.56,.64,1); }
+    .anim.f9 .card { --card-enter: spring; }
+    .f9 .card { padding: 40px; border-radius: 32px; background: #fff; box-shadow: 0 30px 60px -24px rgba(120,90,180,.35); }
+    .f9 .head { text-align: center; }
+    .f9 .field input { padding: 12px 18px; border: 2px solid transparent; border-radius: 999px; background: #f3f1f9; }
+    .f9 .field input:focus { background: #fff; border-color: #c4b5fd; }
+    .f9 .field span { padding-left: 14px; }
+    .f9 #captcha .rcap-box { border-radius: 999px; padding-left: 18px; }
+    .f9 button[type=submit] { padding: 14px; border: 0; border-radius: 999px; color: #fff; background: linear-gradient(90deg, #ff8fab, #a78bfa); }
+    .f9 button[type=submit]:not(:disabled):hover { transform: scale(1.02); box-shadow: 0 10px 24px -6px rgba(167,139,250,.6); }
+
+    /* ---------- 10 Noir ---------- */
+    .f10 { background: #0a0a0a; color: #f5f5f5; --enter: reveal; --dur: .8s; --ease: cubic-bezier(.7,0,.2,1); --step: 80ms; }
+    .anim.f10 .card { --card-enter: fade; }
+    .f10 .shell { width: min(100%, 480px); }
+    .f10 .logo { display: none; }
+    .f10 .head h1 { font: 800 58px/.95 "Helvetica Neue", Arial, sans-serif; letter-spacing: -.045em; text-transform: uppercase; }
+    .f10 .head h1 em { color: #ff4d2e; }
+    .f10 .head p { margin-top: 10px; }
+    .f10 form { gap: 20px; }
+    .f10 .field { display: grid; font-size: 15px; font-weight: 400; }
+    .f10 .field > * { grid-area: 1 / 1; }
+    .f10 .field span { align-self: end; padding-bottom: 10px; opacity: .5; transition: transform .2s, opacity .2s, color .2s; transform-origin: left bottom; pointer-events: none; }
+    .f10 .field:focus-within span, .f10 .field:has(input:not(:placeholder-shown)) span { transform: translateY(-26px) scale(.75); opacity: .9; color: #ff4d2e; }
+    .f10 .field input { padding: 22px 0 10px; border: 0; border-bottom: 1px solid #333; border-radius: 0; background: transparent; }
+    .f10 .field input:focus { border-bottom-color: #ff4d2e; }
+    .f10 button[type=submit] { padding: 16px; border: 0; border-radius: 0; background: #ff4d2e; color: #0a0a0a; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+    .f10 button[type=submit]:not(:disabled):hover { background: #fff; }
+
+    /* ---------- options sidebar (fixed look, not part of the mockups) ---------- */
+    #config { position: fixed; top: 0; right: 0; bottom: 0; width: 360px; z-index: 2; box-sizing: border-box; overflow-y: auto; padding: 56px 20px 24px;
+      font: 14px/1.5 system-ui, sans-serif; color: #1d1d1f; background: #fff; border-left: 1px solid #e2e2e6; transition: transform .25s; }
     body.cfg-hidden #config { transform: translateX(100%); }
-    body.cfg-hidden main { margin-right: 0; }
-    #cfg-toggle { position: fixed; top: 14px; right: 16px; z-index: 1; padding: 5px 12px; font: inherit; font-size: 13px; color: inherit;
-      background: rgba(127,127,127,.12); border: 0; border-radius: 6px; cursor: pointer; }
-    #cfg-toggle:hover { background: rgba(127,127,127,.22); }
-    @media (max-width: 760px) { main { margin-right: 0; } }
-    form { display: flex; flex-direction: column; gap: 12px; width: 300px; }
-    input[type=email] { padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
-    button[type=submit] { padding: 9px 14px; border-radius: 6px; border: 0; background: #0071e3; color: #fff; font: inherit; cursor: pointer; }
-    button[type=submit]:disabled { background: #a0a0a8; cursor: default; }
-    fieldset { border: 1px solid #ccc; border-radius: 8px; padding: 10px 14px 14px; margin: 0; }
-    legend { font-weight: 600; padding: 0 4px; }
-    .opt { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+    #cfg-toggle { position: fixed; top: 14px; right: 16px; z-index: 3; padding: 5px 12px; font: 13px system-ui, sans-serif; color: #1d1d1f;
+      background: rgba(255,255,255,.85); border: 1px solid rgba(0,0,0,.08); border-radius: 6px; cursor: pointer; backdrop-filter: blur(6px); }
+    #cfg-toggle:hover { background: #fff; }
+    #config fieldset { border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px 14px; margin: 0 0 14px; }
+    #config legend { font-weight: 600; padding: 0 4px; }
+    .opt { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; margin: 6px 0; }
     .opt code { font-size: 13px; }
-    .opt input[type=number], .opt input[type=text], .opt select { font: inherit; font-size: 14px; padding: 3px 6px; width: 100%; box-sizing: border-box; }
-    pre { background: rgba(127,127,127,.1); border-radius: 6px; padding: 10px; font-size: 12px; white-space: pre-wrap; word-break: break-all; margin: 6px 0 0; }
-    h3 { margin: 18px 0 0; font-size: 14px; }
-    #welcome { width: 300px; padding: 16px; border-radius: 10px; background: #e7f6ee; color: #0d5b33; border: 1px solid #a8dcbf; }
-    body.dark #welcome { background: #12301f; color: #a7e9c3; border-color: #24573a; }
-    #welcome h2 { margin: 0 0 6px; font-size: 18px; }
-    #welcome p { margin: 4px 0; font-size: 14px; }
+    .opt input[type=number], .opt input[type=text], .opt select { font: inherit; padding: 3px 6px; width: 100%; box-sizing: border-box; }
+    #config pre { background: #f3f3f5; border-radius: 6px; padding: 10px; font-size: 12px; white-space: pre-wrap; word-break: break-all; margin: 6px 0 0; }
+    #config h3 { margin: 18px 0 0; font-size: 14px; }
+    .designs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; }
+    .designs button { font: 13px system-ui, sans-serif; padding: 6px 0; border: 1px solid #ddd; border-radius: 6px; background: #fff; color: #1d1d1f; cursor: pointer; }
+    .designs button[aria-pressed=true] { background: #111; color: #fff; border-color: #111; }
+    #design-name { margin: 8px 0 0; font-size: 13px; color: #555; }
   </style>
 </head>
 <body>
-  <main>
-    <h1>rubiks-captcha</h1>
-    <div class="row">
-      <form id="signup">
-        <input type="email" placeholder="you@example.com" required />
-        <div id="captcha"></div>
-        <button type="submit" disabled>Sign up</button>
-      </form>
-      <section id="welcome" hidden>
-        <h2>You're in</h2>
-        <p>Signed up as <strong id="who"></strong>.</p>
-        <p>Solved in <strong id="count"></strong> moves. This only shows after a solved cube and a submit.</p>
-      </section>
+  <main id="stage">
+    <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="tiles" aria-hidden="true"></div>
+    <div class="shell">
+      <aside class="art" aria-hidden="true">
+        <div class="mini"></div>
+        <div class="art-in"><h2>Prove you're human the fun way.</h2><p>One scrambled cube stands between bots and your sign-up form.</p></div>
+      </aside>
+      <div class="card">
+        <form id="signup">
+          <header class="head" style="--i:0">
+            <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <h1>Create <em>your</em> account</h1>
+            <p>Start your free trial. No card required.</p>
+          </header>
+          <div class="pair" style="--i:1">
+            <label class="field"><span>First name</span><input name="first" autocomplete="given-name" placeholder=" " required /></label>
+            <label class="field"><span>Last name</span><input name="last" autocomplete="family-name" placeholder=" " required /></label>
+          </div>
+          <label class="field" style="--i:2"><span>Email</span><input name="email" type="email" autocomplete="email" placeholder=" " required /></label>
+          <label class="field" style="--i:3"><span>Password</span><input name="password" type="password" autocomplete="new-password" minlength="8" placeholder=" " required /></label>
+          <div style="--i:4"><div id="captcha"></div></div>
+          <button type="submit" style="--i:5" disabled>Create account</button>
+          <p class="fine" style="--i:6">Already have an account? <a href="#">Sign in</a></p>
+        </form>
+        <section id="welcome" hidden>
+          <div class="tick"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h2>Welcome, <span id="who"></span></h2>
+          <p>Your account is ready. You solved the cube in <strong id="count"></strong> moves.</p>
+          <p class="fine" style="text-align:left">This only shows after a solved cube and a submit.</p>
+        </section>
+      </div>
     </div>
   </main>
   <button type="button" id="cfg-toggle" aria-controls="config" aria-expanded="true">Hide options</button>
   <aside id="config">
-        <fieldset id="opts">
-          <legend>Options</legend>
-          <label class="opt"><code>scrambleLength</code><input name="scrambleLength" type="number" min="1" max="100" value="25" /></label>
-          <label class="opt"><code>timeLimit</code><input name="timeLimit" type="number" min="0" max="3600" step="10" value="300" /></label>
-          <label class="opt"><code>controls</code><select name="controls"><option>keyboard</option><option>buttons</option></select></label>
-          <label class="opt"><code>orbitHint</code><input name="orbitHint" type="checkbox" checked /></label>
-          <label class="opt"><code>keyboard</code><input name="keyboard" type="checkbox" checked /></label>
-          <label class="opt"><code>theme</code><span><input name="theme" type="checkbox" /> dark</span></label>
-          <label class="opt"><code>size</code><input name="size" type="number" min="160" max="480" step="20" value="260" /></label>
-          <label class="opt"><code>inputName</code><input name="inputName" type="text" value="rubiks-captcha-response" /></label>
-        </fieldset>
-        <h3>Code</h3>
-        <pre id="code"></pre>
-        <h3>Hidden field value</h3>
-        <pre id="out">(not solved yet)</pre>
+    <fieldset>
+      <legend>Form design</legend>
+      <div class="designs" id="designs"></div>
+      <p id="design-name"></p>
+    </fieldset>
+    <fieldset id="opts">
+      <legend>Options</legend>
+      <label class="opt"><code>scrambleLength</code><input name="scrambleLength" type="number" min="1" max="100" value="25" /></label>
+      <label class="opt"><code>timeLimit</code><input name="timeLimit" type="number" min="0" max="3600" step="10" value="300" /></label>
+      <label class="opt"><code>controls</code><select name="controls"><option>keyboard</option><option>buttons</option></select></label>
+      <label class="opt"><code>orbitHint</code><input name="orbitHint" type="checkbox" checked /></label>
+      <label class="opt"><code>keyboard</code><input name="keyboard" type="checkbox" checked /></label>
+      <label class="opt"><code>theme</code><span><input name="theme" type="checkbox" /> dark</span></label>
+      <label class="opt"><code>size</code><input name="size" type="number" min="160" max="480" step="20" value="260" /></label>
+      <label class="opt"><code>inputName</code><input name="inputName" type="text" value="rubiks-captcha-response" /></label>
+    </fieldset>
+    <h3>Code</h3>
+    <pre id="code"></pre>
+    <h3>Hidden field value</h3>
+    <pre id="out">(not solved yet)</pre>
   </aside>
   <script type="module">
     import { renderCaptcha } from '../src/index.js';
-    const form = document.getElementById('opts');
-    const submit = document.querySelector('#signup button[type=submit]');
+    const DESIGNS = [
+      ['Classic', 'light'], ['Split', 'light'], ['Editorial', 'light'], ['Glass', 'dark'], ['Midnight', 'dark'],
+      ['Brutalist', 'light'], ['Tiles', 'light'], ['Terminal', 'dark'], ['Pastel', 'light'], ['Noir', 'dark'],
+    ];
+    const CUBE = ['#c91a33', '#ff660d', '#ffd600', '#00a366', '#0d5cc7', '#f5f5f2'];
+    const DESIGN_KEY = 'rubiks-captcha-demo-design';
+    const opts = document.getElementById('opts');
+    const signup = document.getElementById('signup');
+    const submit = signup.querySelector('button[type=submit]');
     const out = document.getElementById('out');
     const welcome = document.getElementById('welcome');
-    let cap;
     const DEFAULTS = { scrambleLength: 25, timeLimit: 300, controls: 'keyboard', orbitHint: true, keyboard: true, theme: 'light', size: 260, inputName: 'rubiks-captcha-response' };
+    let cap, design = 1;
+
+    // Decorations: the Split panel's mini cube and the Tiles background.
+    document.querySelector('.mini').innerHTML = Array.from({ length: 9 }, (_, i) => `<i style="background:${CUBE[(i * 7 + 2) % 6]}"></i>`).join('');
+    const cols = Math.ceil(screen.width / 64) + 2, rows = Math.ceil(screen.height / 64) + 2;
+    document.querySelector('.tiles').innerHTML = Array.from({ length: cols * rows }, (_, i) => {
+      const x = (i % cols) - cols / 2, y = Math.floor(i / cols) - rows / 2;
+      return `<i style="--c:${CUBE[(i * 5 + Math.floor(i / cols)) % 5]};--d:${Math.round(Math.hypot(x, y) * 45)}"></i>`;
+    }).join('');
 
     function readOptions() {
       const o = {};
-      for (const el of form.elements) {
+      for (const el of opts.elements) {
         if (!el.name) continue;
         o[el.name] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
       }
@@ -89,17 +311,17 @@
     }
 
     function mount() {
-      const opts = readOptions();
+      const o = readOptions();
       // The widget remembers the user's own controls switch; clear it so the
       // `controls` option here is what you see.
       localStorage.removeItem('rubiks-captcha-controls');
       cap?.destroy();
       submit.disabled = true;
-      out.textContent = '(not solved yet)';
+      signup.hidden = false;
       welcome.hidden = true;
-      document.body.classList.toggle('dark', opts.theme === 'dark');
+      out.textContent = '(not solved yet)';
       cap = window.rc = renderCaptcha('#captcha', {
-        ...opts,
+        ...o,
         onSuccess(res) {
           submit.disabled = false;
           out.textContent = JSON.stringify(res);
@@ -108,13 +330,34 @@
           out.textContent = 'onTimeout() fired';
         },
       });
-      const changed = Object.fromEntries(Object.entries(opts).filter(([k, v]) => DEFAULTS[k] !== v));
+      const changed = Object.fromEntries(Object.entries(o).filter(([k, v]) => DEFAULTS[k] !== v));
       const body = Object.entries(changed).map(([k, v]) => `  ${k}: ${JSON.stringify(v).replace(/"/g, "'")},`).join('\n');
       document.getElementById('code').textContent =
         `renderCaptcha('#captcha', {\n  scramble, token, // from createChallenge()\n${body ? body + '\n' : ''}  onSuccess: (res) => { /* enable submit */ },\n  onTimeout: () => { /* e.g. setChallenge() with a fresh scramble */ },\n});`;
     }
 
-    form.addEventListener('change', mount);
+    const picker = document.getElementById('designs');
+    picker.innerHTML = DESIGNS.map(([name], i) => `<button type="button" data-d="${i + 1}" title="${name}">${i + 1}</button>`).join('');
+    function setDesign(n) {
+      design = Math.min(10, Math.max(1, n | 0 || 1));
+      const [name, theme] = DESIGNS[design - 1];
+      document.body.classList.remove('anim', ...DESIGNS.map((_, i) => `f${i + 1}`));
+      void document.body.offsetWidth; // restart the entrance animations
+      document.body.classList.add(`f${design}`, 'anim');
+      for (const b of picker.children) b.setAttribute('aria-pressed', String(+b.dataset.d === design));
+      document.getElementById('design-name').textContent = `${design}. ${name} (arrow keys switch)`;
+      opts.elements.theme.checked = theme === 'dark';
+      localStorage.setItem(DESIGN_KEY, design);
+      mount();
+    }
+    picker.addEventListener('click', (e) => e.target.dataset.d && setDesign(+e.target.dataset.d));
+    addEventListener('keydown', (e) => {
+      if (e.target.closest?.('input, select, textarea, .rcap') || e.metaKey || e.ctrlKey || e.altKey) return;
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (step) setDesign(((design - 1 + step + 10) % 10) + 1);
+    });
+    opts.addEventListener('change', mount);
+
     const toggle = document.getElementById('cfg-toggle');
     const showConfig = (show) => {
       document.body.classList.toggle('cfg-hidden', !show);
@@ -124,15 +367,17 @@
     };
     toggle.addEventListener('click', () => showConfig(document.body.classList.contains('cfg-hidden')));
     showConfig(localStorage.getItem('rubiks-captcha-demo-config') !== 'hidden');
-    document.getElementById('signup').addEventListener('submit', (e) => {
+
+    signup.addEventListener('submit', (e) => {
       e.preventDefault();
       const res = cap.getResponse();
       if (!res) return;
-      document.getElementById('who').textContent = e.target.querySelector('input[type=email]').value;
+      document.getElementById('who').textContent = signup.elements.first.value || signup.elements.email.value;
       document.getElementById('count').textContent = res.moves.length;
+      signup.hidden = true;
       welcome.hidden = false;
     });
-    mount();
+    setDesign(+(new URLSearchParams(location.search).get('design') ?? localStorage.getItem(DESIGN_KEY) ?? 1));
   </script>
 </body>
 </html>
