@@ -28,6 +28,12 @@
     .pair > .field { min-width: 0; }
     .field input { box-sizing: border-box; width: 100%; font: inherit; font-size: 15px; font-weight: 400; color: inherit; min-width: 0; outline: none; transition: border-color .15s, box-shadow .15s, background .15s; }
     .field input::placeholder { color: transparent; }
+    .field input[readonly] { cursor: default; }
+    .field .err { min-height: 0; font-size: 12px; font-weight: 500; color: #e5484d; letter-spacing: normal; text-transform: none; }
+    .field .err:empty { display: none; }
+    .field input[aria-invalid=true] { border-color: #e5484d !important; }
+    .field input[aria-invalid=true]:focus { box-shadow: 0 0 0 4px rgba(229,72,77,.18) !important; }
+    .f10 .field .err { grid-area: 2 / 1; margin-top: 6px; }
     #captcha .rcap-box { display: flex; }
     button[type=submit] { font: inherit; font-weight: 600; cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s, opacity .2s; }
     button[type=submit]:disabled { cursor: not-allowed; opacity: .45; }
@@ -235,19 +241,20 @@
             <p>Start your free trial. No card required.</p>
           </header>
           <div class="pair" style="--i:1">
-            <label class="field"><span>First name</span><input name="first" autocomplete="given-name" placeholder=" " required /></label>
-            <label class="field"><span>Last name</span><input name="last" autocomplete="family-name" placeholder=" " required /></label>
+            <label class="field"><span>First name</span><input name="first" value="Ada" readonly tabindex="-1" autocomplete="given-name" placeholder=" " required /></label>
+            <label class="field"><span>Last name</span><input name="last" value="Lovelace" readonly tabindex="-1" autocomplete="family-name" placeholder=" " required /></label>
           </div>
-          <label class="field" style="--i:2"><span>Email</span><input name="email" type="email" autocomplete="email" placeholder=" " required /></label>
-          <label class="field" style="--i:3"><span>Password</span><input name="password" type="password" autocomplete="new-password" minlength="8" placeholder=" " required /></label>
-          <div style="--i:4"><div id="captcha"></div></div>
-          <button type="submit" style="--i:5" disabled>Create account</button>
-          <p class="fine" style="--i:6">Already have an account? <a href="#">Sign in</a></p>
+          <label class="field" style="--i:2"><span>Email</span><input name="email" value="ada@example.com" readonly tabindex="-1" type="email" autocomplete="email" placeholder=" " required /></label>
+          <label class="field" style="--i:3"><span>Password</span><input name="password" value="correct-horse-battery" readonly tabindex="-1" type="password" autocomplete="new-password" minlength="8" placeholder=" " required /></label>
+          <label class="field" style="--i:4"><span>Confirm password</span><input name="confirm" value="correct-horse-battery" readonly tabindex="-1" type="password" autocomplete="new-password" placeholder=" " required aria-describedby="confirm-err" /><small class="err" id="confirm-err" aria-live="polite"></small></label>
+          <div style="--i:5"><div id="captcha"></div></div>
+          <button type="submit" style="--i:6" disabled>Create account</button>
+          <p class="fine" style="--i:7">Already have an account? <a href="#">Sign in</a></p>
         </form>
         <section id="welcome" hidden>
           <div class="tick"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <h2>Welcome, <span id="who"></span></h2>
-          <p>Your account is ready. You solved the cube in <strong id="count"></strong> moves.</p>
+          <p>Your account is ready. You solved the cube in <strong id="count"></strong>.</p>
           <p class="fine" style="text-align:left">This only shows after a solved cube and a submit.</p>
         </section>
       </div>
@@ -368,12 +375,28 @@
     toggle.addEventListener('click', () => showConfig(document.body.classList.contains('cfg-hidden')));
     showConfig(localStorage.getItem('rubiks-captcha-demo-config') !== 'hidden');
 
+    // Confirm password: a custom validity message blocks submit until the two match.
+    const { password, confirm } = signup.elements;
+    const confirmErr = document.getElementById('confirm-err');
+    let confirmTouched = false;
+    function checkConfirm() {
+      const mismatch = confirm.value !== '' && confirm.value !== password.value;
+      confirm.setCustomValidity(mismatch ? "Passwords don't match" : '');
+      const show = mismatch && confirmTouched;
+      confirm.setAttribute('aria-invalid', String(show));
+      confirmErr.textContent = show ? "Passwords don't match" : '';
+    }
+    password.addEventListener('input', checkConfirm);
+    confirm.addEventListener('input', () => { if (confirm.value.length >= password.value.length) confirmTouched = true; checkConfirm(); });
+    confirm.addEventListener('blur', () => { confirmTouched = confirm.value !== ''; checkConfirm(); });
+    signup.addEventListener('invalid', () => { confirmTouched = true; checkConfirm(); }, true);
+
     signup.addEventListener('submit', (e) => {
       e.preventDefault();
       const res = cap.getResponse();
       if (!res) return;
       document.getElementById('who').textContent = signup.elements.first.value || signup.elements.email.value;
-      document.getElementById('count').textContent = res.moves.length;
+      document.getElementById('count').textContent = `${res.moves.length} move${res.moves.length === 1 ? '' : 's'}`;
       signup.hidden = true;
       welcome.hidden = false;
     });
