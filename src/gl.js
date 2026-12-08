@@ -1,15 +1,13 @@
-const STICKER_RGB = {
-  white: [0.96, 0.96, 0.95],
-  yellow: [1, 0.84, 0],
-  red: [0.79, 0.1, 0.2],
-  orange: [1, 0.4, 0.05],
-  green: [0, 0.64, 0.4],
-  blue: [0.05, 0.36, 0.78],
+export const DEFAULT_PALETTE = {
+  body: '#121214',
+  white: '#f5f5f2',
+  yellow: '#ffd600',
+  red: '#c91a33',
+  orange: '#ff660d',
+  green: '#00a366',
+  blue: '#0d5cc7',
 };
-export const STICKER_HEX = Object.fromEntries(
-  Object.entries(STICKER_RGB).map(([k, v]) => [k, `#${v.map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}`]),
-);
-const BODY_RGB = [0.07, 0.07, 0.08];
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 const LABELS = 'UDRLFB';
 
 const VS = `attribute vec3 p,n,c,t;uniform mat4 M,V;varying vec3 vn,vc,vt;
@@ -63,7 +61,7 @@ function quadVerts(out, n, up, half, offset, rgb, label) {
   }
 }
 
-function boxVerts(out) {
+function boxVerts(out, BODY_RGB) {
   for (let a = 0; a < 3; a++) {
     for (const s of [1, -1]) {
       const n = [0, 0, 0], u = [0, 0, 0], v = [0, 0, 0];
@@ -89,17 +87,17 @@ function labelAtlas() {
  * @param cubies the solved cube's cubies (from createSolvedCube), for geometry
  * @returns {{ draw(cube, view, anim), resize(px), lost: boolean, dispose() } | null}
  */
-export function createRenderer(canvas, cubies) {
+export function createRenderer(canvas, cubies, palette = DEFAULT_PALETTE) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: true }) || canvas.getContext('webgl', { antialias: true, alpha: true });
   if (!gl) return null;
 
   const data = [], ranges = [];
   for (const c of cubies) {
     const start = data.length / 12;
-    boxVerts(data);
+    boxVerts(data, rgb(palette.body));
     for (const s of c.stickers) {
       const up = s.normal[1] ? [0, 0, -s.normal[1]] : [0, 1, 0];
-      quadVerts(data, s.normal, up, 0.42, 0.482, STICKER_RGB[s.color], c.stickers.length === 1 ? LABELS.indexOf(s.face) : -1);
+      quadVerts(data, s.normal, up, 0.42, 0.482, rgb(palette[s.color]), c.stickers.length === 1 ? LABELS.indexOf(s.face) : -1);
     }
     ranges.push([start, data.length / 12 - start]);
   }

@@ -16,6 +16,9 @@ const CSS = `
 .rcap-box--busy .rcap-check{border-radius:50%;border-color:#0071e3 transparent #0071e3 #0071e3;animation:rcap-spin .6s linear infinite}
 @keyframes rcap-spin{to{transform:rotate(360deg)}}
 .rcap-panel{position:fixed;z-index:2147483000;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.rcap-panel--inline{position:static;box-shadow:none}
+.rcap-label{flex:1}
+.rcap-brand{display:none;align-items:center;gap:4px;font-size:10px;color:var(--rcap-muted);fill:currentColor;letter-spacing:.02em}
 .rcap[hidden]{display:none}
 .rcap *,.rcap *::before,.rcap *::after{box-sizing:border-box}
 .rcap:focus-visible{box-shadow:0 0 0 3px rgba(0,113,227,.35)}

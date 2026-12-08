@@ -74,6 +74,9 @@ Without `isNonceUsed`, a solved token can be replayed until it expires.
 | `keyboard` | `true` | While the widget has focus: U/D/L/R/F/B turn faces, Shift turns them the other way, and the arrow keys orbit the view |
 | `controls` | `keyboard` | Which controls show first: `keyboard` (a key guide) or `buttons` (12 face buttons). The user can switch with the button in the footer. Their switch is remembered in that browser and wins over this option. |
 | `cameraControls` | `false` | Show an on-screen camera pad (rotate, tilt, reset view). Dragging and the arrow keys orbit the view either way. |
+| `inline` | `false` | Show the cube panel in the page under the box instead of as a floating popup |
+| `className` | | Extra class(es) on both the box and the panel, for your own styling |
+| `palette` | | Cube colours as `#rrggbb`: `body`, `white`, `yellow`, `red`, `orange`, `green`, `blue` |
 | `onSuccess(res)` | | `res = { token, scramble, moves }` |
 | `onMove(info)` | | `info = { move, moves, solved }` |
 

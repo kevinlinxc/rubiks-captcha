@@ -33,6 +33,12 @@ export interface CaptchaOptions {
    * and the arrow keys always orbit the view. Default false.
    */
   cameraControls?: boolean;
+  /** Render the cube panel in the page under the box instead of as a floating popup. Default false. */
+  inline?: boolean;
+  /** Extra class(es) added to both the box and the cube panel, for your own styling. */
+  className?: string;
+  /** Cube colours as #rrggbb. Anything left out uses the default. */
+  palette?: Partial<Record<'body' | 'white' | 'yellow' | 'red' | 'orange' | 'green' | 'blue', string>>;
   onSuccess?: (response: CaptchaResponse) => void;
   onMove?: (info: { move: Move; moves: Move[]; solved: boolean }) => void;
 }

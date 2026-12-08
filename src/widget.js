@@ -10,7 +10,7 @@ import {
   isSolved,
   parseMove,
 } from './core.js';
-import { createRenderer, STICKER_HEX } from './gl.js';
+import { createRenderer, DEFAULT_PALETTE } from './gl.js';
 import { injectStyles } from './styles.js';
 
 const FACE_NAMES = { U: 'top', D: 'bottom', L: 'left', R: 'right', F: 'front', B: 'back' };
@@ -70,8 +70,11 @@ export class RubiksCaptcha {
       keyboard: true,
       controls: 'keyboard',
       cameraControls: false,
+      inline: false,
+      className: '',
       ...options,
     };
+    this.palette = { ...DEFAULT_PALETTE, ...this.opts.palette };
     this.opts.controls = savedMode() ?? this.opts.controls;
     this.root = root;
     this.view = HOME;
@@ -94,9 +97,11 @@ export class RubiksCaptcha {
       this._ensurePanel();
       this.el.hidden = false;
       this._place();
-      this.el.focus({ preventScroll: true });
+      if (!this.opts.inline) {
+        this.el.focus({ preventScroll: true });
+        for (const [t, ev, fn] of this._docListeners) t.addEventListener(ev, fn, true);
+      }
       this._requestFrame();
-      for (const [t, ev, fn] of this._docListeners) t.addEventListener(ev, fn, true);
     }, this._reduced?.matches ? 0 : 450);
   }
 
@@ -167,8 +172,8 @@ export class RubiksCaptcha {
 
   _buildBox() {
     const box = (this.box = document.createElement('div'));
-    box.className = `rcap-box rcap--${this.opts.theme}`;
-    box.innerHTML = `<button type="button" class="rcap-check" role="checkbox" aria-checked="false" aria-label="I'm not a robot"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4.5 12.5l5 5L20 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>I'm not a robot</span><input type="hidden">`;
+    box.className = `rcap-box rcap--${this.opts.theme} ${this.opts.className}`.trim();
+    box.innerHTML = `<button type="button" class="rcap-check" role="checkbox" aria-checked="false" aria-label="I'm not a robot"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4.5 12.5l5 5L20 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="rcap-label">I'm not a robot</span><span class="rcap-brand" aria-hidden="true"><svg viewBox="0 0 12 12" width="14" height="14">${[0, 4, 8].flatMap((y) => [0, 4, 8].map((x) => `<rect x="${x}" y="${y}" width="3.4" height="3.4" rx=".7"/>`)).join('')}</svg>cube check</span><input type="hidden">`;
     this.check = box.querySelector('button');
     this.input = box.querySelector('input');
     this.input.name = this.opts.inputName;
@@ -185,7 +190,7 @@ export class RubiksCaptcha {
   _ensurePanel() {
     if (this.el) return;
     this._buildDom();
-    this.gl = createRenderer(this.canvas, createSolvedCube().cubies);
+    this.gl = createRenderer(this.canvas, createSolvedCube().cubies, this.palette);
     if (this.gl) {
       this.gl.resize(Math.round(this.opts.size * Math.min(devicePixelRatio || 1, 2)));
       this.gl.onRestore = () => this._requestFrame();
@@ -198,7 +203,7 @@ export class RubiksCaptcha {
 
   // Float the panel under the box, or above it when there's no room below.
   _place() {
-    if (!this.el || this.el.hidden) return;
+    if (!this.el || this.el.hidden || this.opts.inline) return;
     const b = this.box.getBoundingClientRect(), p = this.el.getBoundingClientRect(), m = 8;
     let top = b.bottom + m;
     if (top + p.height > innerHeight - m && b.top - m - p.height >= m) top = b.top - m - p.height;
@@ -279,7 +284,7 @@ export class RubiksCaptcha {
 
   _buildDom() {
     const el = (this.el = document.createElement('div'));
-    el.className = `rcap rcap-panel rcap--${this.opts.theme}`;
+    el.className = `rcap rcap-panel${this.opts.inline ? ' rcap-panel--inline' : ''} rcap--${this.opts.theme} ${this.opts.className}`.trim();
     el.hidden = true;
     el.tabIndex = 0;
     el.setAttribute('role', 'group');
@@ -292,14 +297,14 @@ export class RubiksCaptcha {
 ${this.opts.cameraControls ? `<div class="rcap-view">${[['up', 'Tilt view up', '&#9650;'], ['left', 'Rotate view left', '&#9664;'], ['home', 'Reset view', '&#9679;'], ['right', 'Rotate view right', '&#9654;'], ['down', 'Tilt view down', '&#9660;']]
       .map(([v, l, t]) => btn(`data-view="${v}"`, l, t)).join('')}</div>` : ''}
 <div class="rcap-done" aria-hidden="true"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Verified</div></div>
-<div class="rcap-moves">${FACE_ORDER.map((f) => `<div class="rcap-face" style="--face:${STICKER_HEX[FACES[f].color]}"><span><i></i>${f}</span>${btn(`data-move="${f}" title="${f} (key ${f})"`, `Turn ${FACE_NAMES[f]} face clockwise`, '&#8635;')}${btn(`data-move="${f}'" title="${f}' (Shift+${f})"`, `Turn ${FACE_NAMES[f]} face counter-clockwise`, '&#8634;')}</div>`).join('')}</div>
+<div class="rcap-moves">${FACE_ORDER.map((f) => `<div class="rcap-face" style="--face:${this.palette[FACES[f].color]}"><span><i></i>${f}</span>${btn(`data-move="${f}" title="${f} (key ${f})"`, `Turn ${FACE_NAMES[f]} face clockwise`, '&#8635;')}${btn(`data-move="${f}'" title="${f}' (Shift+${f})"`, `Turn ${FACE_NAMES[f]} face counter-clockwise`, '&#8634;')}</div>`).join('')}</div>
 <div class="rcap-foot"><span class="rcap-count" aria-live="polite"></span><span class="rcap-help"><button type="button" class="rcap-link" aria-haspopup="true">Controls</button><span class="rcap-pop" role="tooltip"><ul></ul><button type="button" class="rcap-link" data-action="mode"></button></span></span></div>`;
     this.canvas = el.querySelector('canvas');
     this.countEl = el.querySelector('.rcap-count');
     this.modeBtn = el.querySelector('[data-action=mode]');
     this.helpList = el.querySelector('.rcap-pop ul');
     this.setControls(this.opts.controls);
-    document.body.appendChild(el);
+    (this.opts.inline ? this.root : document.body).appendChild(el);
   }
 
   _moveView(axis, angle, to) {
