@@ -58,7 +58,7 @@
           <label class="opt"><code>scrambleLength</code><input name="scrambleLength" type="number" min="1" max="100" value="25" /></label>
           <label class="opt"><code>timeLimit</code><input name="timeLimit" type="number" min="0" max="3600" step="10" value="300" /></label>
           <label class="opt"><code>controls</code><select name="controls"><option>keyboard</option><option>buttons</option></select></label>
-          <label class="opt"><code>cameraControls</code><input name="cameraControls" type="checkbox" /></label>
+          <label class="opt"><code>orbitHint</code><input name="orbitHint" type="checkbox" checked /></label>
           <label class="opt"><code>keyboard</code><input name="keyboard" type="checkbox" checked /></label>
           <label class="opt"><code>theme</code><span><input name="theme" type="checkbox" /> dark</span></label>
           <label class="opt"><code>size</code><input name="size" type="number" min="160" max="480" step="20" value="260" /></label>
@@ -76,7 +76,7 @@
     const out = document.getElementById('out');
     const welcome = document.getElementById('welcome');
     let cap;
-    const DEFAULTS = { scrambleLength: 25, timeLimit: 300, controls: 'keyboard', cameraControls: false, keyboard: true, theme: 'light', size: 260, inputName: 'rubiks-captcha-response' };
+    const DEFAULTS = { scrambleLength: 25, timeLimit: 300, controls: 'keyboard', orbitHint: true, keyboard: true, theme: 'light', size: 260, inputName: 'rubiks-captcha-response' };
 
     function readOptions() {
       const o = {};

@@ -72,7 +72,7 @@ export class RubiksCaptcha {
       size: 260,
       keyboard: true,
       controls: 'keyboard',
-      cameraControls: false,
+      orbitHint: true,
       inline: false,
       className: '',
       timeLimit: 300,
@@ -350,8 +350,7 @@ export class RubiksCaptcha {
     el.innerHTML = `
 <div class="rcap-title">Solve the cube</div>
 <div class="rcap-stage"><canvas class="rcap-canvas" aria-hidden="true"></canvas>
-${this.opts.cameraControls ? `<div class="rcap-view">${[['up', 'Tilt view up', '&#9650;'], ['left', 'Rotate view left', '&#9664;'], ['home', 'Reset view', '&#9679;'], ['right', 'Rotate view right', '&#9654;'], ['down', 'Tilt view down', '&#9660;']]
-      .map(([v, l, t]) => btn(`data-view="${v}"`, l, t)).join('')}</div>` : ''}
+${this.opts.orbitHint ? '<svg class="rcap-orbit" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5l4.5 2.4v5.2L12 15.5l-4.5-2.4V7.9zM7.5 7.9l4.5 2.4 4.5-2.4M12 10.3v5.2M5.2 10.6C2.9 11.5 1.8 12.5 1.8 13.6c0 2.6 4.6 4.6 10.2 4.6s10.2-2 10.2-4.6c0-1.1-1.1-2.1-3-2.9M17.6 18.9l2.6-1.3-1.2-2.6"/></svg>' : ''}
 <div class="rcap-done" aria-hidden="true"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Verified</div>
 <div class="rcap-out"><span>Time's up</span><button type="button" data-action="retry">Try again</button></div></div>
 <div class="rcap-moves">${FACE_ORDER.map((f) => `<div class="rcap-face" style="--face:${this.palette[FACES[f].color]}"><span><i></i>${f}</span>${btn(`data-move="${f}" title="${f} (key ${f})"`, `Turn ${FACE_NAMES[f]} face clockwise`, '&#8635;')}${btn(`data-move="${f}'" title="${f}' (Shift+${f})"`, `Turn ${FACE_NAMES[f]} face counter-clockwise`, '&#8634;')}</div>`).join('')}</div>
@@ -364,9 +363,9 @@ ${this.opts.cameraControls ? `<div class="rcap-view">${[['up', 'Tilt view up', '
     (this.opts.inline ? this.root : document.body).appendChild(el);
   }
 
-  _moveView(axis, angle, to) {
+  _moveView(axis, angle) {
     const from = this.view;
-    to ??= qnorm(qmul(from, qaxis(axis, angle)));
+    const to = qnorm(qmul(from, qaxis(axis, angle)));
     this._animate(this._reduced?.matches ? 0 : VIEW_MS, (t) => (this.view = slerp(from, to, ease(t))));
   }
 
@@ -404,7 +403,7 @@ ${this.opts.cameraControls ? `<div class="rcap-view">${[['up', 'Tilt view up', '
     const onClick = (e) => {
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
-      const { move, action, view } = b.dataset;
+      const { move, action } = b.dataset;
       if (move) this.turn(move);
       else if (action === 'retry') {
         this._retry();
@@ -412,8 +411,7 @@ ${this.opts.cameraControls ? `<div class="rcap-view">${[['up', 'Tilt view up', '
       } else if (action === 'mode') {
         this.setControls(this.opts.controls === 'buttons' ? 'keyboard' : 'buttons', true);
         if (this.opts.controls === 'keyboard') el.focus({ preventScroll: true });
-      } else if (view === 'home') this._moveView(null, 0, HOME);
-      else if (views[view]) this._moveView(...views[view]);
+      }
     };
 
     const arrows = { ArrowLeft: views.left, ArrowRight: views.right, ArrowUp: views.up, ArrowDown: views.down };

@@ -32,10 +32,7 @@ const CSS = `
 .rcap button{font:inherit;color:inherit;background:var(--rcap-btn);border:1px solid var(--rcap-border);border-radius:6px;cursor:pointer;padding:0}
 .rcap button:hover:not(:disabled){background:var(--rcap-btn-hover)}
 .rcap button:disabled{opacity:.4;cursor:default}
-.rcap-view{position:absolute;right:6px;bottom:6px;display:grid;grid-template-columns:repeat(3,22px);grid-template-rows:repeat(3,22px);gap:2px}
-.rcap-view button{font-size:9px;line-height:20px;opacity:.75;background:var(--rcap-bg)}
-.rcap-view [data-view=up]{grid-area:1/2}.rcap-view [data-view=left]{grid-area:2/1}.rcap-view [data-view=home]{grid-area:2/2}
-.rcap-view [data-view=right]{grid-area:2/3}.rcap-view [data-view=down]{grid-area:3/2}
+.rcap-orbit{position:absolute;right:10px;bottom:10px;color:var(--rcap-muted);opacity:.7;pointer-events:none;transition:opacity .3s}
 .rcap-moves{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
 .rcap-face{display:flex;flex-direction:column;align-items:stretch;gap:3px}
 .rcap-face>span{display:flex;align-items:center;justify-content:center;gap:4px;font-weight:600;font-size:12px}
@@ -51,7 +48,7 @@ const CSS = `
 .rcap--expired .rcap-out{display:flex}
 .rcap .rcap-out button{padding:6px 14px;font-size:13px}
 .rcap--solved{border-color:var(--rcap-ok)}
-.rcap--solved .rcap-view{display:none}
+.rcap--solved .rcap-orbit,.rcap--expired .rcap-orbit{opacity:0}
 .rcap--keys .rcap-moves{display:none}
 .rcap-help{position:relative}
 .rcap .rcap-link{background:none;border:0;padding:0;color:var(--rcap-muted);font-size:12px;text-decoration:underline dotted;text-underline-offset:2px}

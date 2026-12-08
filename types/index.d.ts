@@ -29,10 +29,10 @@ export interface CaptchaOptions {
    */
   controls?: 'keyboard' | 'buttons';
   /**
-   * Show the on-screen camera pad (rotate/tilt/reset view). Dragging the cube
-   * and the arrow keys always orbit the view. Default false.
+   * Show a small orbit icon in the corner of the cube area, hinting that the
+   * cube can be rotated. Dragging and the arrow keys always orbit. Default true.
    */
-  cameraControls?: boolean;
+  orbitHint?: boolean;
   /** Render the cube panel in the page under the box instead of as a floating popup. Default false. */
   inline?: boolean;
   /** Extra class(es) added to both the box and the cube panel, for your own styling. */
