@@ -13,7 +13,7 @@ function requireSecret(secret) {
   }
 }
 
-export function createChallenge({ secret, scrambleLength = DEFAULT_SCRAMBLE_LENGTH, ttlSeconds = 300 } = {}) {
+export function createChallenge({ secret, scrambleLength = DEFAULT_SCRAMBLE_LENGTH, ttlSeconds = 600 } = {}) {
   requireSecret(secret);
   const scramble = generateScramble(scrambleLength, () => randomInt(0, 2 ** 32) / 2 ** 32);
   const nonce = b64url(randomBytes(12));

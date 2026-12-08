@@ -52,7 +52,10 @@ function savedMode() {
     if (saved === 'keyboard' || saved === 'buttons') return saved;
   } catch {}
 }
-const plural = (n) => `${n} move${n === 1 ? '' : 's'}`;
+const clock = (ms) => {
+  const t = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};
 
 export function renderCaptcha(target, options = {}) {
   const root = typeof target === 'string' ? document.querySelector(target) : target;
@@ -72,9 +75,10 @@ export class RubiksCaptcha {
       cameraControls: false,
       inline: false,
       className: '',
+      timeLimit: 300,
       ...options,
     };
-    this.palette = { ...DEFAULT_PALETTE, ...this.opts.palette };
+    this.palette = { ...DEFAULT_PALETTE, ...(this.opts.theme === 'dark' && { body: '#0b1020' }), ...this.opts.palette };
     this.opts.controls = savedMode() ?? this.opts.controls;
     this.root = root;
     this.view = HOME;
@@ -97,6 +101,7 @@ export class RubiksCaptcha {
       this._ensurePanel();
       this.el.hidden = false;
       this._place();
+      if (!this.deadline) this._startTimer();
       if (!this.opts.inline) {
         this.el.focus({ preventScroll: true });
         for (const [t, ev, fn] of this._docListeners) t.addEventListener(ev, fn, true);
@@ -113,7 +118,7 @@ export class RubiksCaptcha {
   }
 
   reset() {
-    if (this.solved) return;
+    if (this._locked) return;
     this._cancelTurns();
     this.moves = [];
     this.cube = applyMoves(createSolvedCube(), this.scramble);
@@ -127,13 +132,13 @@ export class RubiksCaptcha {
 
   turn(move) {
     parseMove(move);
-    if (this.solved) return;
+    if (this._locked) return;
     this.queue.push(move);
     this._pump();
   }
 
   undo() {
-    if (this.solved) return;
+    if (this._locked) return;
     this.queue.push(null);
     this._pump();
   }
@@ -161,7 +166,17 @@ export class RubiksCaptcha {
     return { token: this.opts.token ?? null, scramble: this.scramble, moves: [...this.moves] };
   }
 
+  /** Seconds left on the countdown, or null when there is no timer running. */
+  get timeLeft() {
+    return this.deadline ? Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000)) : null;
+  }
+
+  get _locked() {
+    return this.solved || this.expired;
+  }
+
   destroy() {
+    clearInterval(this._timer);
     this.close();
     cancelAnimationFrame(this._raf);
     this._unbind?.();
@@ -224,7 +239,41 @@ export class RubiksCaptcha {
     this.el?.classList.remove('rcap--solved');
     this.input.value = '';
     this._setChecked(false);
+    this._retry();
+  }
+
+  // Back to the scramble with a fresh clock. The clock starts on first open.
+  _retry() {
+    clearInterval(this._timer);
+    this.deadline = 0;
+    this.expired = false;
+    this.el?.classList.remove('rcap--expired');
     this.reset();
+    if (this.el && !this.el.hidden) this._startTimer();
+  }
+
+  _startTimer() {
+    const limit = +this.opts.timeLimit;
+    if (!(limit > 0) || this._locked) return;
+    this.deadline = Date.now() + limit * 1000;
+    clearInterval(this._timer);
+    this._timer = setInterval(() => this._tick(), 250);
+    this._tick();
+  }
+
+  _tick() {
+    if (this._locked) return clearInterval(this._timer);
+    if (Date.now() >= this.deadline) return this._onTimeout();
+    if (this.el) this._changed();
+  }
+
+  _onTimeout() {
+    clearInterval(this._timer);
+    this.expired = true;
+    this._cancelTurns();
+    this.el?.classList.add('rcap--expired');
+    if (this.el) this._changed();
+    this.opts.onTimeout?.();
   }
 
   _cancelTurns() {
@@ -234,7 +283,7 @@ export class RubiksCaptcha {
   }
 
   _pump() {
-    if (this.active || this.solved) return;
+    if (this.active || this._locked) return;
     while (this.queue.length) {
       const next = this.queue.shift();
       const undo = next === null;
@@ -265,6 +314,7 @@ export class RubiksCaptcha {
 
   _onSolved() {
     this.solved = true;
+    clearInterval(this._timer);
     this.queue = [];
     this.el.classList.add('rcap--solved');
     const res = this.getResponse();
@@ -276,9 +326,15 @@ export class RubiksCaptcha {
   }
 
   _changed() {
-    const n = this.moves.length;
-    this.countEl.textContent = this.solved ? `Solved in ${plural(n)}` : plural(n);
-    for (const b of this.el.querySelectorAll('.rcap-moves button')) b.disabled = this.solved;
+    const left = this.deadline - Date.now(), limit = +this.opts.timeLimit;
+    let text = '';
+    if (this.solved) text = limit > 0 ? `Solved with ${clock(left)} left` : 'Solved';
+    else if (this.expired) text = '0:00';
+    else if (this.deadline) text = clock(left);
+    else if (limit > 0) text = clock(limit * 1000);
+    if (this.countEl.textContent !== text) this.countEl.textContent = text;
+    this.countEl.classList.toggle('rcap-count--low', !this.solved && this.deadline > 0 && left <= 30000);
+    for (const b of this.el.querySelectorAll('.rcap-moves button')) b.disabled = this._locked;
     this._requestFrame();
   }
 
@@ -296,9 +352,10 @@ export class RubiksCaptcha {
 <div class="rcap-stage"><canvas class="rcap-canvas" aria-hidden="true"></canvas>
 ${this.opts.cameraControls ? `<div class="rcap-view">${[['up', 'Tilt view up', '&#9650;'], ['left', 'Rotate view left', '&#9664;'], ['home', 'Reset view', '&#9679;'], ['right', 'Rotate view right', '&#9654;'], ['down', 'Tilt view down', '&#9660;']]
       .map(([v, l, t]) => btn(`data-view="${v}"`, l, t)).join('')}</div>` : ''}
-<div class="rcap-done" aria-hidden="true"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Verified</div></div>
+<div class="rcap-done" aria-hidden="true"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Verified</div>
+<div class="rcap-out"><span>Time's up</span><button type="button" data-action="retry">Try again</button></div></div>
 <div class="rcap-moves">${FACE_ORDER.map((f) => `<div class="rcap-face" style="--face:${this.palette[FACES[f].color]}"><span><i></i>${f}</span>${btn(`data-move="${f}" title="${f} (key ${f})"`, `Turn ${FACE_NAMES[f]} face clockwise`, '&#8635;')}${btn(`data-move="${f}'" title="${f}' (Shift+${f})"`, `Turn ${FACE_NAMES[f]} face counter-clockwise`, '&#8634;')}</div>`).join('')}</div>
-<div class="rcap-foot"><span class="rcap-count" aria-live="polite"></span><span class="rcap-help"><button type="button" class="rcap-link" aria-haspopup="true">Controls</button><span class="rcap-pop" role="tooltip"><ul></ul><button type="button" class="rcap-link" data-action="mode"></button></span></span></div>`;
+<div class="rcap-foot"><span class="rcap-count" role="timer"></span><span class="rcap-help"><button type="button" class="rcap-link" aria-haspopup="true">Controls</button><span class="rcap-pop" role="tooltip"><ul></ul><button type="button" class="rcap-link" data-action="mode"></button></span></span></div>`;
     this.canvas = el.querySelector('canvas');
     this.countEl = el.querySelector('.rcap-count');
     this.modeBtn = el.querySelector('[data-action=mode]');
@@ -349,7 +406,10 @@ ${this.opts.cameraControls ? `<div class="rcap-view">${[['up', 'Tilt view up', '
       if (!b || b.disabled) return;
       const { move, action, view } = b.dataset;
       if (move) this.turn(move);
-      else if (action === 'mode') {
+      else if (action === 'retry') {
+        this._retry();
+        el.focus({ preventScroll: true });
+      } else if (action === 'mode') {
         this.setControls(this.opts.controls === 'buttons' ? 'keyboard' : 'buttons', true);
         if (this.opts.controls === 'keyboard') el.focus({ preventScroll: true });
       } else if (view === 'home') this._moveView(null, 0, HOME);

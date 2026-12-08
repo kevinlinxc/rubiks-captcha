@@ -46,6 +46,7 @@
         <fieldset id="opts">
           <legend>Options</legend>
           <label class="opt"><code>scrambleLength</code><input name="scrambleLength" type="number" min="1" max="100" value="25" /></label>
+          <label class="opt"><code>timeLimit</code><input name="timeLimit" type="number" min="0" max="3600" step="10" value="300" /></label>
           <label class="opt"><code>controls</code><select name="controls"><option>keyboard</option><option>buttons</option></select></label>
           <label class="opt"><code>cameraControls</code><input name="cameraControls" type="checkbox" /></label>
           <label class="opt"><code>keyboard</code><input name="keyboard" type="checkbox" checked /></label>
@@ -65,7 +66,7 @@
     const out = document.getElementById('out');
     const welcome = document.getElementById('welcome');
     let cap;
-    const DEFAULTS = { scrambleLength: 25, controls: 'keyboard', cameraControls: false, keyboard: true, theme: 'light', size: 260, inputName: 'rubiks-captcha-response' };
+    const DEFAULTS = { scrambleLength: 25, timeLimit: 300, controls: 'keyboard', cameraControls: false, keyboard: true, theme: 'light', size: 260, inputName: 'rubiks-captcha-response' };
 
     function readOptions() {
       const o = {};
@@ -93,11 +94,14 @@
           submit.disabled = false;
           out.textContent = JSON.stringify(res);
         },
+        onTimeout() {
+          out.textContent = 'onTimeout() fired';
+        },
       });
       const changed = Object.fromEntries(Object.entries(opts).filter(([k, v]) => DEFAULTS[k] !== v));
       const body = Object.entries(changed).map(([k, v]) => `  ${k}: ${JSON.stringify(v).replace(/"/g, "'")},`).join('\n');
       document.getElementById('code').textContent =
-        `renderCaptcha('#captcha', {\n  scramble, token, // from createChallenge()\n${body ? body + '\n' : ''}  onSuccess: (res) => { /* enable submit */ },\n});`;
+        `renderCaptcha('#captcha', {\n  scramble, token, // from createChallenge()\n${body ? body + '\n' : ''}  onSuccess: (res) => { /* enable submit */ },\n  onTimeout: () => { /* e.g. setChallenge() with a fresh scramble */ },\n});`;
     }
 
     form.addEventListener('change', mount);

@@ -39,6 +39,10 @@ export interface CaptchaOptions {
   className?: string;
   /** Cube colours as #rrggbb. Anything left out uses the default. */
   palette?: Partial<Record<'body' | 'white' | 'yellow' | 'red' | 'orange' | 'green' | 'blue', string>>;
+  /** Seconds to solve, counted from the first open. 0 turns the timer off. Default 300. */
+  timeLimit?: number;
+  /** Called when the countdown reaches zero. The cube locks and offers Try again. */
+  onTimeout?: () => void;
   onSuccess?: (response: CaptchaResponse) => void;
   onMove?: (info: { move: Move; moves: Move[]; solved: boolean }) => void;
 }
@@ -59,6 +63,8 @@ export declare class RubiksCaptcha {
   /** Switch controls; pass remember=true to save it as the user's preference. */
   setControls(mode: 'keyboard' | 'buttons', remember?: boolean): void;
   getResponse(): CaptchaResponse | null;
+  /** Seconds left on the countdown, or null before it starts or when there is no timer. */
+  readonly timeLeft: number | null;
   destroy(): void;
 }
 

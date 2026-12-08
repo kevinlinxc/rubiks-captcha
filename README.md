@@ -1,6 +1,6 @@
 # rubiks-captcha
 
-A captcha widget that shows a scrambled 3D Rubik's cube. It looks like an ordinary "I'm not a robot" checkbox until the user clicks it. Then a cube pops up, and they pass by solving it with the keyboard (the default) or with on-screen face buttons. A small Controls hover lists the keys and has the switch to buttons. The box ticks once the cube is solved. They can orbit the cube freely in any direction to check F2L slots and the bottom layer. Your server picks the scramble and replays the user's moves to verify. 8.8 kB gzipped, no dependencies.
+A captcha widget that shows a scrambled 3D Rubik's cube. It looks like an ordinary "I'm not a robot" checkbox until the user clicks it. Then a cube pops up, and they pass by solving it with the keyboard (the default) or with on-screen face buttons. A small Controls hover lists the keys and has the switch to buttons. The box ticks once the cube is solved. They can orbit the cube freely in any direction to check F2L slots and the bottom layer. Your server picks the scramble and replays the user's moves to verify. 9.7 kB gzipped, no dependencies.
 
 ## Install
 
@@ -18,7 +18,7 @@ import { createChallenge } from 'rubiks-captcha/server';
 const { scramble, token } = createChallenge({
   secret: process.env.CAPTCHA_SECRET, // at least 16 chars
   scrambleLength: 25,                 // quarter turns, default 25
-  ttlSeconds: 300,
+  ttlSeconds: 600,
 });
 // send { scramble, token } to the page
 ```
@@ -77,10 +77,12 @@ Without `isNonceUsed`, a solved token can be replayed until it expires.
 | `inline` | `false` | Show the cube panel in the page under the box instead of as a floating popup |
 | `className` | | Extra class(es) on both the box and the panel, for your own styling |
 | `palette` | | Cube colours as `#rrggbb`: `body`, `white`, `yellow`, `red`, `orange`, `green`, `blue` |
+| `timeLimit` | `300` | Seconds to solve, counted down in the footer from the first time the cube opens. `0` means no timer. When it runs out the cube locks and shows a Try again button, which restarts the same scramble with a full clock. |
+| `onTimeout()` | | Called when the countdown reaches zero. Call `setChallenge()` here if you want a fresh scramble and token. |
 | `onSuccess(res)` | | `res = { token, scramble, moves }` |
 | `onMove(info)` | | `info = { move, moves, solved }` |
 
-Instance methods: `open()`, `close()`, `turn(move)`, `undo()`, `reset()`, `setChallenge({ scramble, token })`, `setControls(mode, remember?)`, `getResponse()`, `destroy()`. The widget has no Undo or Reset buttons, but `undo()` and `reset()` stay available to code.
+Instance methods: `open()`, `close()`, `turn(move)`, `undo()`, `reset()`, `setChallenge({ scramble, token })` (also resets the clock), `setControls(mode, remember?)`, `getResponse()`, `destroy()`, and the `timeLeft` getter (seconds, or `null` before the clock starts). The widget has no Undo or Reset buttons, but `undo()` and `reset()` stay available to code.
 
 TypeScript types ship with the package for `rubiks-captcha`, `rubiks-captcha/core` and `rubiks-captcha/server`. `Move` is a literal union, so `turn('X')` is a type error.
 
@@ -90,6 +92,7 @@ The pure cube engine (`applyMoves`, `isSolved`, `checkSolution`, `generateScramb
 
 - **Not bot-proof.** The scramble is sent to the page, so a program can play it backwards.
 - **Hard for most people.** Many people can't solve a full scramble. Lower `scrambleLength` (for example to 5) for casual users.
+- **Token lifetime.** `createChallenge` tokens last 600 seconds by default, longer than the default timer. Keep `ttlSeconds` above `timeLimit`, since Try again keeps the same token.
 - **No screen-reader support.** Offer another way to pass. It also needs WebGL.
 
 ## Development
