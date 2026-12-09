@@ -77,7 +77,7 @@ export class CubeCaptcha {
       inline: false,
       className: '',
       timeLimit: 300,
-      showScramble: true,
+      scrambleAnimation: true,
       ...options,
     };
     this.palette = { ...DEFAULT_PALETTE, ...(this.opts.theme === 'dark' && { body: '#0b1020' }), ...this.opts.palette };
@@ -260,7 +260,7 @@ export class CubeCaptcha {
     this.input.value = '';
     this._setChecked(false);
     this._retry();
-    if (this.opts.showScramble) {
+    if (this.opts.scrambleAnimation) {
       // Start solved and play the scramble when the cube first shows.
       clearInterval(this._timer);
       this.deadline = 0;

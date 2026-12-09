@@ -70,7 +70,7 @@
     #cfg-toggle:hover { background: rgba(127,127,127,.22); }
     #config fieldset { border: 1px solid rgba(127,127,127,.3); border-radius: 8px; padding: 10px 14px 14px; margin: 0; }
     #config legend { font-weight: 600; padding: 0 4px; }
-    .opt { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; margin: 6px 0; }
+    .opt { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 8px; margin: 6px 0; }
     .opt code { font-size: 13px; }
     .opt > input[type=checkbox], .opt > span { justify-self: start; margin-left: 0; }
     .opt > span input { margin-left: 0; }
@@ -132,7 +132,7 @@
       <label class="opt"><code>scrambleLength</code><input name="scrambleLength" type="number" min="1" max="100" value="25" /></label>
       <label class="opt"><code>timeLimit</code><input name="timeLimit" type="number" min="0" max="3600" step="10" value="300" /></label>
       <label class="opt"><code>controls</code><select name="controls"><option>keyboard</option><option>buttons</option></select></label>
-      <label class="opt"><code>showScramble</code><input name="showScramble" type="checkbox" checked /></label>
+      <label class="opt"><code>scrambleAnimation</code><input name="scrambleAnimation" type="checkbox" checked /></label>
       <label class="opt"><code>orbitHint</code><input name="orbitHint" type="checkbox" checked /></label>
       <label class="opt"><code>keyboard</code><input name="keyboard" type="checkbox" checked /></label>
       <label class="opt"><code>theme</code><span><input name="theme" type="checkbox" /> dark</span></label>
@@ -154,7 +154,7 @@
     const submit = signup.querySelector('button[type=submit]');
     const out = document.getElementById('out');
     const welcome = document.getElementById('welcome');
-    const DEFAULTS = { scrambleLength: 25, timeLimit: 300, showScramble: true, controls: 'keyboard', orbitHint: true, keyboard: true, theme: 'light', size: 260, inputName: 'cube-captcha-response' };
+    const DEFAULTS = { scrambleLength: 25, timeLimit: 300, scrambleAnimation: true, controls: 'keyboard', orbitHint: true, keyboard: true, theme: 'light', size: 260, inputName: 'cube-captcha-response' };
     let cap;
 
     function readOptions() {

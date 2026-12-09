@@ -48,7 +48,7 @@ export interface CaptchaOptions {
   /** Seconds to solve, counted from the first open. 0 turns the timer off. Default 300. */
   timeLimit?: number;
   /** Start from a solved cube and animate the scramble (in at most 0.5 s) when the cube first opens. The clock starts after. Default true. */
-  showScramble?: boolean;
+  scrambleAnimation?: boolean;
   /** Called when the countdown reaches zero. The cube locks and offers Try again. */
   onTimeout?: () => void;
   onSuccess?: (response: CaptchaResponse) => void;
