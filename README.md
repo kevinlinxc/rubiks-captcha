@@ -78,7 +78,7 @@ Without `isNonceUsed`, a solved token can be replayed until it expires.
 | `className` | | Extra class(es) on both the box and the panel, for your own styling |
 | `palette` | | Cube colours as `#rrggbb`: `body`, `white`, `yellow`, `red`, `orange`, `green`, `blue` |
 | `timeLimit` | `300` | Seconds to solve, counted down in the footer from the first time the cube opens. `0` means no timer. When it runs out the cube locks and shows a Try again button, which restarts the same scramble with a full clock. |
-| `showScramble` | `false` | Start from a solved cube and play the scramble as an animation when the cube first opens. The user gets control, and the clock starts, once it finishes. |
+| `showScramble` | `true` | Start from a solved cube and play the scramble as a quick animation (half a second at most) when the cube first opens. The user gets control, and the clock starts, once it finishes. |
 | `onTimeout()` | | Called when the countdown reaches zero. Call `setChallenge()` here if you want a fresh scramble and token. |
 | `onSuccess(res)` | | `res = { token, scramble, moves }` |
 | `onMove(info)` | | `info = { move, moves, solved }` |

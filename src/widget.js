@@ -18,7 +18,7 @@ const FACE_ORDER = ['U', 'F', 'R', 'D', 'B', 'L'];
 const TURN_MS = 170;
 const FAST_TURN_MS = 80;
 const VIEW_MS = 260;
-const SCRAMBLE_MS = 130;
+const SCRAMBLE_MS = 500;
 const CAM_DIST = 11;
 const MODE_KEY = 'rubiks-captcha-controls';
 
@@ -77,7 +77,7 @@ export class RubiksCaptcha {
       inline: false,
       className: '',
       timeLimit: 300,
-      showScramble: false,
+      showScramble: true,
       ...options,
     };
     this.palette = { ...DEFAULT_PALETTE, ...(this.opts.theme === 'dark' && { body: '#0b1020' }), ...this.opts.palette };
@@ -257,36 +257,38 @@ export class RubiksCaptcha {
   }
 
   // Animate the scramble on a solved cube; the user gets control (and the clock starts) after.
+  // Play the whole scramble on a solved cube in at most SCRAMBLE_MS, however long it is.
+  // The user gets control (and the clock starts) after.
   _playScramble() {
     this._needsScramble = false;
     this._scrambling = true;
     this.el.classList.add('rcap--scrambling');
-    const ms = this._reduced?.matches ? 0 : SCRAMBLE_MS;
-    const run = (i) => {
-      if (!this._scrambling) return;
-      if (i === this.scramble.length) {
-        this._scrambling = false;
-        this.el.classList.remove('rcap--scrambling');
-        this._startTimer();
-        return this._changed();
-      }
-      const move = this.scramble[i];
-      const { normal, sign } = parseMove(move);
-      const anim = { normal, angle: 0, test: (c) => inLayer(c, move) };
-      this.active = { anim };
-      this.active.task = this._animate(
-        ms,
-        (t) => (anim.angle = (sign * Math.PI * ease(t)) / 2),
-        () => {
-          this.active = null;
-          applyMove(this.cube, move);
-          this._changed();
-          run(i + 1);
-        },
-      );
+    const moves = this.scramble, n = moves.length;
+    let applied = 0;
+    const anim = { normal: [0, 0, 1], angle: 0, test: () => false };
+    const finish = () => {
+      while (applied < n) applyMove(this.cube, moves[applied++]);
+      this.active = null;
+      this._scrambling = false;
+      this.el.classList.remove('rcap--scrambling');
+      this._startTimer();
+      this._changed();
     };
+    this.active = { anim };
+    this.active.task = this._animate(
+      this._reduced?.matches ? 0 : SCRAMBLE_MS,
+      (t) => {
+        if (!this._scrambling) return;
+        const p = t * n;
+        while (applied < Math.min(n, Math.floor(p))) applyMove(this.cube, moves[applied++]);
+        if (applied < n) {
+          const move = moves[applied], { normal, sign } = parseMove(move);
+          Object.assign(anim, { normal, angle: (sign * Math.PI * ease(p - applied)) / 2, test: (c) => inLayer(c, move) });
+        }
+      },
+      () => this._scrambling && finish(),
+    );
     this._changed();
-    run(0);
   }
 
   // Back to the scramble with a fresh clock. The clock starts on first open.

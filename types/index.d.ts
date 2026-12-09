@@ -41,7 +41,7 @@ export interface CaptchaOptions {
   palette?: Partial<Record<'body' | 'white' | 'yellow' | 'red' | 'orange' | 'green' | 'blue', string>>;
   /** Seconds to solve, counted from the first open. 0 turns the timer off. Default 300. */
   timeLimit?: number;
-  /** Start from a solved cube and animate the scramble when the cube first opens. The clock starts after. Default false. */
+  /** Start from a solved cube and animate the scramble (in at most 0.5 s) when the cube first opens. The clock starts after. Default true. */
   showScramble?: boolean;
   /** Called when the countdown reaches zero. The cube locks and offers Try again. */
   onTimeout?: () => void;

@@ -15,8 +15,8 @@ const CSS = `
 .rcap-check svg{display:none}
 .rcap-box--checked{cursor:default}
 .rcap-box--checked .rcap-check{background:var(--g),linear-gradient(90deg,#c91a33 0 33.3%,#00a366 0 66.6%,#0d5cc7 0)}
-.rcap-box--busy .rcap-check{animation:rcap-spin .5s ease-in-out infinite}
-@keyframes rcap-spin{50%{transform:rotate(90deg) scale(.85)}100%{transform:rotate(180deg)}}
+.rcap-box--busy .rcap-check{animation:rcap-press .45s cubic-bezier(.3,.7,.4,1) both}
+@keyframes rcap-press{35%{transform:scale(.7)}75%{transform:scale(1.12)}100%{transform:none}}
 .rcap-panel{position:fixed;z-index:2147483000;box-shadow:0 1px 2px rgba(0,0,0,.06),0 20px 50px rgba(30,40,80,.14)}
 .rcap-panel.rcap--dark{box-shadow:0 20px 60px rgba(8,12,40,.55)}
 .rcap-panel--inline{position:static}

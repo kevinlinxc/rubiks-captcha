@@ -81,7 +81,7 @@
     body.dark #update.pending { color: #fff; background: #3b82f6; }
     .codehead { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 18px; }
     #config .codehead h3 { margin: 0; }
-    #config #code { white-space: pre; overflow-x: auto; }
+    #config pre.ts { white-space: pre; overflow-x: auto; }
     #config pre { font: 12px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
     .copy { padding: 2px 8px; font: 11px system-ui, sans-serif; color: inherit; background: rgba(127,127,127,.14);
       border: 1px solid rgba(127,127,127,.25); border-radius: 5px; cursor: pointer; opacity: .75; transition: opacity .15s, background .15s; }
@@ -129,7 +129,7 @@
       <label class="opt"><code>scrambleLength</code><input name="scrambleLength" type="number" min="1" max="100" value="25" /></label>
       <label class="opt"><code>timeLimit</code><input name="timeLimit" type="number" min="0" max="3600" step="10" value="300" /></label>
       <label class="opt"><code>controls</code><select name="controls"><option>keyboard</option><option>buttons</option></select></label>
-      <label class="opt"><code>showScramble</code><input name="showScramble" type="checkbox" /></label>
+      <label class="opt"><code>showScramble</code><input name="showScramble" type="checkbox" checked /></label>
       <label class="opt"><code>orbitHint</code><input name="orbitHint" type="checkbox" checked /></label>
       <label class="opt"><code>keyboard</code><input name="keyboard" type="checkbox" checked /></label>
       <label class="opt"><code>theme</code><span><input name="theme" type="checkbox" /> dark</span></label>
@@ -137,7 +137,9 @@
       <label class="opt"><code>inputName</code><input name="inputName" type="text" value="rubiks-captcha-response" /></label>
       <button type="button" id="update">Update</button>
     </fieldset>
-    <div class="codehead"><h3>Code</h3><button type="button" class="copy" data-copy="code">Copy</button></div>
+    <div class="codehead"><h3>Server (Node)</h3><button type="button" class="copy" data-copy="code-server">Copy</button></div>
+    <pre id="code-server" class="ts"></pre>
+    <div class="codehead"><h3>Client</h3><button type="button" class="copy" data-copy="code">Copy</button></div>
     <pre id="code" class="ts"></pre>
     <div class="codehead"><h3>Server state</h3><button type="button" class="copy" data-copy="out">Copy</button></div>
     <pre id="out">(not solved yet)</pre>
@@ -149,7 +151,7 @@
     const submit = signup.querySelector('button[type=submit]');
     const out = document.getElementById('out');
     const welcome = document.getElementById('welcome');
-    const DEFAULTS = { scrambleLength: 25, timeLimit: 300, showScramble: false, controls: 'keyboard', orbitHint: true, keyboard: true, theme: 'light', size: 260, inputName: 'rubiks-captcha-response' };
+    const DEFAULTS = { scrambleLength: 25, timeLimit: 300, showScramble: true, controls: 'keyboard', orbitHint: true, keyboard: true, theme: 'light', size: 260, inputName: 'rubiks-captcha-response' };
     let cap;
 
     function readOptions() {
@@ -185,21 +187,50 @@
         },
       });
       const changed = Object.fromEntries(Object.entries(o).filter(([k, v]) => DEFAULTS[k] !== v));
-      const body = Object.entries(changed).map(([k, v]) => `  ${k}: ${JSON.stringify(v).replace(/"/g, "'")},`).join('\n');
-      setCode([
+      // scrambleLength belongs to the server once it issues challenges.
+      const { scrambleLength, ...clientOpts } = changed;
+      const body = Object.entries(clientOpts).map(([k, v]) => `  ${k}: ${JSON.stringify(v).replace(/"/g, "'")},`);
+      setCode('code-server', [
+        "import { createChallenge, verifySolution } from 'rubiks-captcha/server';",
+        '',
+        'const secret = process.env.CAPTCHA_SECRET!; // 16+ random characters',
+        'const usedNonces = new Map<string, number>(); // use Redis or your DB in production',
+        '',
+        '// A fresh, unpredictable scramble for each visitor (crypto RNG, signed token)',
+        "app.get('/captcha/challenge', (_req, res) => {",
+        `  const { scramble, token } = createChallenge({ secret, scrambleLength: ${o.scrambleLength} });`,
+        '  res.json({ scramble, token });',
+        '});',
+        '',
+        '// Replay the moves against the signed scramble before creating the account',
+        "app.post('/signup', async (req, res) => {",
+        `  const { token, moves } = JSON.parse(req.body['${o.inputName}']);`,
+        '  const result = await verifySolution({',
+        '    secret,',
+        '    token,',
+        '    moves,',
+        '    isNonceUsed: (nonce, expiresAt) => {',
+        '      if (usedNonces.has(nonce)) return true;',
+        '      usedNonces.set(nonce, expiresAt);',
+        '      return false;',
+        '    },',
+        '  });',
+        '  if (!result.ok) return res.status(400).json({ error: result.reason });',
+        '  // ...create the account',
+        '});',
+      ].join('\n'));
+      setCode('code', [
         "import { renderCaptcha, type CaptchaResponse } from 'rubiks-captcha';",
         '',
-        '// scramble and token come from createChallenge() on your server',
+        "const getChallenge = () => fetch('/captcha/challenge').then((r) => r.json());",
+        '',
         "const captcha = renderCaptcha('#captcha', {",
-        '  scramble,',
-        '  token,',
-        ...(body ? [body] : []),
+        '  ...(await getChallenge()), // { scramble, token }',
+        ...body,
         '  onSuccess: (res: CaptchaResponse) => {',
         '    submitButton.disabled = false;',
         '  },',
-        '  onTimeout: () => {',
-        '    // e.g. fetch a fresh challenge and call captcha.setChallenge()',
-        '  },',
+        '  onTimeout: async () => captcha.setChallenge(await getChallenge()),',
         '});',
       ].join('\n'));
     }
@@ -216,7 +247,7 @@
     });
 
     // Tiny TypeScript highlighter: enough for the snippet above, no dependency.
-    const TS = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`[^`]*`)|\b(import|from|export|const|let|type|interface|await|async|return|new|true|false|null|undefined)\b|\b(\d+(?:\.\d+)?)\b|\b([A-Z]\w*)\b|\b([a-zA-Z_$][\w$]*)(?=\s*\()|\b([a-zA-Z_$][\w$]*)(?=\s*:(?!:))/g;
+    const TS = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`[^`]*`)|\b(import|from|export|const|let|type|interface|await|async|return|if|new|true|false|null|undefined)\b|\b(\d+(?:\.\d+)?)\b|\b([A-Z]\w*)\b|\b([a-zA-Z_$][\w$]*)(?=\s*\()|\b([a-zA-Z_$][\w$]*)(?=\s*:(?!:))/g;
     const esc = (t) => t.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
     function highlight(src) {
       let html = '', last = 0;
@@ -227,8 +258,8 @@
       }
       return html + esc(src.slice(last));
     }
-    function setCode(src) {
-      const el = document.getElementById('code');
+    function setCode(id, src) {
+      const el = document.getElementById(id);
       el.dataset.src = src;
       el.innerHTML = highlight(src);
     }
