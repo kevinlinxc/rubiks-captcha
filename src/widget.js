@@ -279,12 +279,13 @@ export class CubeCaptcha {
     this._needsScramble = false;
     this._scrambling = true;
     this.el.classList.add('ccap--scrambling');
-    const moves = this.scramble, n = moves.length;
+    const moves = this.scramble, n = moves.length, base = this.view;
     let applied = 0;
     const anim = { normal: [0, 0, 1], angle: 0, test: () => false };
     const finish = () => {
       while (applied < n) applyMove(this.cube, moves[applied++]);
       this.active = null;
+      this.view = base;
       this._scrambling = false;
       this.el.classList.remove('ccap--scrambling');
       this._startTimer();
@@ -295,12 +296,18 @@ export class CubeCaptcha {
       this._reduced?.matches ? 0 : SCRAMBLE_MS,
       (t) => {
         if (!this._scrambling) return;
-        const p = t * n;
+        // Turns run back to back at a steady speed inside one ease-in-out
+        // over the whole scramble, so it speeds up and settles instead of
+        // stopping between every turn.
+        const p = n * (0.5 - Math.cos(Math.PI * t) / 2);
         while (applied < Math.min(n, Math.floor(p))) applyMove(this.cube, moves[applied++]);
         if (applied < n) {
           const move = moves[applied], { normal, sign } = parseMove(move);
-          Object.assign(anim, { normal, angle: (sign * Math.PI * ease(p - applied)) / 2, test: (c) => inLayer(c, move) });
+          Object.assign(anim, { normal, angle: (sign * Math.PI * (p - applied)) / 2, test: (c) => inLayer(c, move) });
         }
+        // A gentle sway of the whole cube that ends back on the resting view.
+        const yaw = 0.5 * Math.sin(Math.PI * t), pitch = 0.18 * Math.sin(2 * Math.PI * t);
+        this.view = qnorm(qmul(qmul(base, qaxis([0, 1, 0], yaw)), qaxis([1, 0, 0], pitch)));
       },
       () => this._scrambling && finish(),
     );
