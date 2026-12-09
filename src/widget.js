@@ -18,7 +18,7 @@ const FACE_ORDER = ['U', 'F', 'R', 'D', 'B', 'L'];
 const TURN_MS = 170;
 const FAST_TURN_MS = 80;
 const VIEW_MS = 260;
-const SCRAMBLE_MS = 500;
+const SCRAMBLE_MS = 2000;
 const CAM_DIST = 11;
 const MODE_KEY = 'cube-captcha-controls';
 
@@ -72,7 +72,7 @@ export class CubeCaptcha {
       theme: 'light',
       size: 260,
       keyboard: true,
-      controls: 'keyboard',
+      defaultControls: 'keyboard',
       orbitHint: true,
       inline: false,
       className: '',
@@ -81,7 +81,8 @@ export class CubeCaptcha {
       ...options,
     };
     this.palette = { ...DEFAULT_PALETTE, ...(this.opts.theme === 'dark' && { body: '#0b1020' }), ...this.opts.palette };
-    this.opts.controls = savedMode() ?? this.opts.controls;
+    // The user's own switch (saved per browser) wins over the default.
+    this.controls = savedMode() ?? (this.opts.defaultControls === 'buttons' ? 'buttons' : 'keyboard');
     this.root = root;
     this.view = HOME;
     this._tasks = new Set();
@@ -164,7 +165,7 @@ export class CubeCaptcha {
 
   /** "keyboard" or "buttons". `remember` saves it as this browser's preference. */
   setControls(mode, remember = false) {
-    this.opts.controls = mode === 'buttons' ? 'buttons' : 'keyboard';
+    this.controls = mode === 'buttons' ? 'buttons' : 'keyboard';
     this.el.classList.toggle('ccap--buttons', mode === 'buttons');
     this.el.classList.toggle('ccap--keys', mode !== 'buttons');
     const keys = mode !== 'buttons';
@@ -175,7 +176,7 @@ export class CubeCaptcha {
     this.modeBtn.textContent = keys ? 'Use on-screen buttons' : 'Use the keyboard';
     if (remember) {
       try {
-        localStorage.setItem(MODE_KEY, this.opts.controls);
+        localStorage.setItem(MODE_KEY, this.controls);
       } catch {}
     }
   }
@@ -272,7 +273,7 @@ export class CubeCaptcha {
   }
 
   // Animate the scramble on a solved cube; the user gets control (and the clock starts) after.
-  // Play the whole scramble on a solved cube in at most SCRAMBLE_MS, however long it is.
+  // Play the whole scramble on a solved cube over SCRAMBLE_MS, however long it is.
   // The user gets control (and the clock starts) after.
   _playScramble() {
     this._needsScramble = false;
@@ -424,7 +425,7 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     this.countEl = el.querySelector('.ccap-count');
     this.modeBtn = el.querySelector('[data-action=mode]');
     this.helpList = el.querySelector('.ccap-pop ul');
-    this.setControls(this.opts.controls);
+    this.setControls(this.controls);
     (this.opts.inline ? this.root : document.body).appendChild(el);
   }
 
@@ -475,8 +476,8 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
         else this._retry();
         el.focus({ preventScroll: true });
       } else if (action === 'mode') {
-        this.setControls(this.opts.controls === 'buttons' ? 'keyboard' : 'buttons', true);
-        if (this.opts.controls === 'keyboard') el.focus({ preventScroll: true });
+        this.setControls(this.controls === 'buttons' ? 'keyboard' : 'buttons', true);
+        if (this.controls === 'keyboard') el.focus({ preventScroll: true });
       }
     };
 

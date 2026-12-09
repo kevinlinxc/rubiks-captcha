@@ -26,14 +26,14 @@ export interface CaptchaOptions {
   theme?: 'light' | 'dark';
   /** Size of the cube area in CSS px. Default 260. */
   size?: number;
-  /** Accept U/D/L/R/F/B (Shift for prime), arrows and Backspace while focused. Default true. */
+  /** Accept U/D/L/R/F/B (Shift for prime) and the arrow keys while focused. Default true. */
   keyboard?: boolean;
   /**
    * Which controls to show first: a keyboard guide, or on-screen face buttons.
    * The user can switch; a switch is remembered in this browser and wins over
    * this option next time. Default "keyboard".
    */
-  controls?: 'keyboard' | 'buttons';
+  defaultControls?: 'keyboard' | 'buttons';
   /**
    * Show a small orbit icon in the corner of the cube area, hinting that the
    * cube can be rotated. Dragging and the arrow keys always orbit. Default true.
@@ -47,7 +47,7 @@ export interface CaptchaOptions {
   palette?: Partial<Record<'body' | 'white' | 'yellow' | 'red' | 'orange' | 'green' | 'blue', string>>;
   /** Seconds to solve, counted from the first open. 0 turns the timer off. Default 300. */
   timeLimit?: number;
-  /** Start from a solved cube and animate the scramble (in at most 0.5 s) when the cube first opens. The clock starts after. Default true. */
+  /** Start from a solved cube and animate the scramble (over 2 s) when the cube first opens. The clock starts after. Default true. */
   scrambleAnimation?: boolean;
   /** Called when the countdown reaches zero. The cube locks and offers Try again. */
   onTimeout?: () => void;
@@ -68,6 +68,8 @@ export declare class CubeCaptcha {
   /** Back to the scrambled start position. */
   reset(): void;
   setChallenge(challenge?: { scramble?: readonly Move[]; token?: string }): void;
+  /** The controls showing now: 'keyboard' or 'buttons'. */
+  readonly controls: 'keyboard' | 'buttons';
   /** Switch controls; pass remember=true to save it as the user's preference. */
   setControls(mode: 'keyboard' | 'buttons', remember?: boolean): void;
   getResponse(): CaptchaResponse | null;
