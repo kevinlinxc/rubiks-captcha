@@ -15,7 +15,13 @@ export interface CaptchaOptions {
   token?: string;
   /** Quarter turns for a client-side scramble when `scramble` is omitted. Default 25. */
   scrambleLength?: number;
-  /** Name of the hidden form field that receives the response. Default "rubiks-captcha-response". */
+  /**
+   * URL that returns `{ scramble, token }` as JSON (your server's `captcha.challenge()`).
+   * The widget fetches a challenge on load and a fresh one after a timeout, so you
+   * don't need to pass `scramble` or `token` yourself.
+   */
+  challengeUrl?: string;
+  /** Name of the hidden form field that receives the response. Default "cube-captcha-response". */
   inputName?: string;
   theme?: 'light' | 'dark';
   /** Size of the cube area in CSS px. Default 260. */
@@ -49,7 +55,7 @@ export interface CaptchaOptions {
   onMove?: (info: { move: Move; moves: Move[]; solved: boolean }) => void;
 }
 
-export declare class RubiksCaptcha {
+export declare class CubeCaptcha {
   constructor(root: Element, options?: CaptchaOptions);
   readonly solved: boolean;
   readonly scramble: Move[];
@@ -70,4 +76,4 @@ export declare class RubiksCaptcha {
   destroy(): void;
 }
 
-export declare function renderCaptcha(target: Element | string, options?: CaptchaOptions): RubiksCaptcha;
+export declare function renderCaptcha(target: Element | string, options?: CaptchaOptions): CubeCaptcha;

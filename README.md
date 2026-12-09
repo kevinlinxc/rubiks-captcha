@@ -1,74 +1,85 @@
-# rubiks-captcha
+# cube-captcha
 
-A captcha widget that shows a scrambled 3D Rubik's cube. It looks like an ordinary "I'm not a robot" checkbox until the user clicks it. Then a cube pops up, and they pass by solving it with the keyboard (the default) or with on-screen face buttons. A small Controls hover lists the keys and has the switch to buttons. The box ticks once the cube is solved. They can orbit the cube freely in any direction to check F2L slots and the bottom layer. Your server picks the scramble and replays the user's moves to verify. 9.7 kB gzipped, no dependencies.
+A captcha widget that shows a scrambled 3D cube puzzle (a 3x3 twisty cube). It looks like an ordinary "I'm not a robot" checkbox until the user clicks it. Then a cube pops up, and they pass by solving it with the keyboard (the default) or with on-screen face buttons. A small Controls hover lists the keys and has the switch to buttons. The box ticks once the cube is solved. They can orbit the cube freely in any direction to check F2L slots and the bottom layer. Your server picks the scramble and replays the user's moves to verify. 10 kB gzipped, no dependencies.
 
 ## Install
 
 ```bash
-npm install rubiks-captcha
+npm install cube-captcha
 ```
 
 ## Usage
 
-### 1. Server: issue a challenge
+Two routes on your server and one line in the page.
+
+### Server
 
 ```js
-import { createChallenge } from 'rubiks-captcha/server';
+import { createCaptcha } from 'cube-captcha/server';
 
-const { scramble, token } = createChallenge({
-  secret: process.env.CAPTCHA_SECRET, // at least 16 chars
-  scrambleLength: 25,                 // quarter turns, default 25
-  ttlSeconds: 600,
-});
-// send { scramble, token } to the page
-```
+const captcha = createCaptcha();
 
-### 2. Browser: render the widget inside your form
+// 1. Hand out a fresh scramble
+app.get('/captcha', (req, res) => res.json(captcha.challenge()));
 
-```js
-import { renderCaptcha } from 'rubiks-captcha';
-
-renderCaptcha('#captcha', {
-  scramble, token,
-  onSuccess: ({ moves }) => submitButton.disabled = false,
+// 2. Check it when the form is submitted
+app.post('/signup', async (req, res) => {
+  const { ok } = await captcha.verify(req.body['cube-captcha-response']);
+  if (!ok) return res.status(400).send('Please solve the cube');
+  // ...create the account
 });
 ```
 
-Once the cube is solved, the widget fills a hidden field named `rubiks-captcha-response` with `{"token": "...", "moves": [...]}`.
+### Browser
 
-To use it without a bundler, load the standalone build:
+```js
+import { renderCaptcha } from 'cube-captcha';
+
+renderCaptcha('#captcha', { challengeUrl: '/captcha' });
+```
+
+Put `<div id="captcha"></div>` inside your form. Once the cube is solved, the widget fills a hidden field named `cube-captcha-response`, which the form submits with everything else. Without a bundler, load the standalone build:
 
 ```html
-<script src="node_modules/rubiks-captcha/dist/rubiks-captcha.iife.js"></script>
-<script>RubiksCaptcha.renderCaptcha('#captcha', { scramble, token });</script>
+<script src="node_modules/cube-captcha/dist/cube-captcha.iife.js"></script>
+<script>CubeCaptcha.renderCaptcha('#captcha', { challengeUrl: '/captcha' });</script>
 ```
 
-### 3. Server: verify
+### What the server does for you
+
+- **Unpredictable scrambles.** Each challenge is drawn with Node's crypto RNG and signed (HMAC-SHA256) into a token, so the page can't swap in an easier one.
+- **Real verification.** `verify` replays the submitted moves against the signed scramble. A fake "solved" flag doesn't pass.
+- **One use per solve.** Every challenge has a random id (a nonce). `verify` remembers the ids it has accepted until they expire, so the same solved response can't be submitted twice, for example by a bot that solved one cube and replays it for thousands of sign-ups. This is kept in memory by default.
+- **Expiry.** Tokens last 10 minutes (`ttlSeconds: 600`), longer than the 5 minute widget timer.
+
+### Several servers
+
+The defaults suit a single server process. The secret is random per process unless `CUBE_CAPTCHA_SECRET` is set, and used ids are kept in that process's memory. Behind a load balancer, or to keep tokens valid across restarts, share both:
 
 ```js
-import { verifySolution } from 'rubiks-captcha/server';
-
-const { token, moves } = JSON.parse(req.body['rubiks-captcha-response']);
-const result = await verifySolution({
-  secret: process.env.CAPTCHA_SECRET,
-  token, moves,
-  // Optional: reject tokens that were already used.
-  isNonceUsed: async (nonce, expiresAt) => { /* check-and-store in Redis/DB */ },
+const captcha = createCaptcha({
+  secret: process.env.CUBE_CAPTCHA_SECRET, // same 16+ character value on every server
+  nonceStore: {
+    // Return true if seen before; otherwise remember it until expiresAt.
+    isUsed: async (nonce, expiresAt) =>
+      (await redis.set(`cube-captcha:${nonce}`, 1, { NX: true, PXAT: expiresAt })) === null,
+  },
 });
-// result: { ok: true, nonce, expiresAt, moveCount } or { ok: false, reason }
-// reason: missing-token | malformed-token | bad-signature | expired | not-solved | replayed
 ```
 
-Without `isNonceUsed`, a solved token can be replayed until it expires.
+`createCaptcha` also takes `scrambleLength` (default 25), `ttlSeconds` (600) and `maxMoves` (2000). `verify` resolves to `{ ok: true, nonce, expiresAt, moveCount }` or `{ ok: false, reason }`, where reason is `missing-token`, `malformed-token`, `bad-signature`, `expired`, `not-solved` or `replayed`.
+
+The lower-level `createChallenge` and `verifySolution` are exported too, if you'd rather manage the secret and replay check yourself.
 
 ## Widget options
 
 | option | default | |
 |---|---|---|
-| `scramble` | random | Moves to scramble with, e.g. `["R", "U'", "F"]` |
+| `challengeUrl` | | URL that returns `captcha.challenge()` as JSON. The widget loads a challenge from it, and a fresh one after a timeout. |
+| `scramble` | random | Pass `scramble` and `token` yourself instead of `challengeUrl` |
 | `token` | `null` | Echoed back in the response |
 | `scrambleLength` | `25` | Used only when no `scramble` is given (client-only mode) |
-| `inputName` | `rubiks-captcha-response` | Name of the hidden field |
+| `inputName` | `cube-captcha-response` | Name of the hidden field |
 | `theme` | `light` | `light` or `dark` |
 | `size` | `260` | Size of the cube area, in CSS px |
 | `keyboard` | `true` | While the widget has focus: U/D/L/R/F/B turn faces, Shift turns them the other way, and the arrow keys orbit the view |
@@ -85,9 +96,9 @@ Without `isNonceUsed`, a solved token can be replayed until it expires.
 
 Instance methods: `open()`, `close()`, `turn(move)`, `undo()`, `reset()`, `setChallenge({ scramble, token })` (also resets the clock), `setControls(mode, remember?)`, `getResponse()`, `destroy()`, and the `timeLeft` getter (seconds, or `null` before the clock starts). The widget has no Undo or Reset buttons, but `undo()` and `reset()` stay available to code.
 
-TypeScript types ship with the package for `rubiks-captcha`, `rubiks-captcha/core` and `rubiks-captcha/server`. `Move` is a literal union, so `turn('X')` is a type error.
+TypeScript types ship with the package for `cube-captcha`, `cube-captcha/core` and `cube-captcha/server`. `Move` is a literal union, so `turn('X')` is a type error.
 
-The pure cube engine (`applyMoves`, `isSolved`, `checkSolution`, `generateScramble`, ...) is exported from `rubiks-captcha/core` and runs in Node.
+The pure cube engine (`applyMoves`, `isSolved`, `checkSolution`, `generateScramble`, ...) is exported from `cube-captcha/core` and runs in Node.
 
 ## Caveats
 
@@ -102,6 +113,6 @@ The pure cube engine (`applyMoves`, `isSolved`, `checkSolution`, `generateScramb
 npm install
 npm run dev       # demo at http://localhost:3006
 npm test
-npm run build     # dist/rubiks-captcha.js (ESM), dist/rubiks-captcha.iife.js
+npm run build     # dist/cube-captcha.js (ESM), dist/cube-captcha.iife.js
 npm run example   # server example at http://localhost:8787
 ```

@@ -1,22 +1,22 @@
 {
-  "name": "rubiks-captcha",
+  "name": "cube-captcha",
   "version": "0.1.0",
-  "description": "A tiny dependency-free captcha widget where the user solves a fully scrambled 3D Rubik's cube, with server-side verification.",
+  "description": "A tiny dependency-free captcha widget where the user solves a fully scrambled 3D cube puzzle, with server-side verification.",
   "type": "module",
   "license": "MIT",
   "keywords": [
     "captcha",
-    "rubiks-cube",
+    "twisty-puzzle",
     "webgl",
     "widget",
     "verification"
   ],
-  "main": "./dist/rubiks-captcha.js",
-  "module": "./dist/rubiks-captcha.js",
+  "main": "./dist/cube-captcha.js",
+  "module": "./dist/cube-captcha.js",
   "exports": {
     ".": {
       "types": "./types/index.d.ts",
-      "default": "./dist/rubiks-captcha.js"
+      "default": "./dist/cube-captcha.js"
     },
     "./core": {
       "types": "./types/core.d.ts",
@@ -26,7 +26,7 @@
       "types": "./types/server.d.ts",
       "default": "./src/server.js"
     },
-    "./standalone": "./dist/rubiks-captcha.iife.js"
+    "./standalone": "./dist/cube-captcha.iife.js"
   },
   "files": [
     "dist",

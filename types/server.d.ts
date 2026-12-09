@@ -27,3 +27,35 @@ export declare function verifySolution(options: {
   /** Return true if this nonce was already used; store it otherwise. */
   isNonceUsed?: (nonce: string, expiresAt: number) => boolean | Promise<boolean>;
 }): Promise<VerifyResult>;
+
+export interface NonceStore {
+  /**
+   * Return true if this challenge was already used; otherwise remember it
+   * (until `expiresAt`, a ms timestamp) and return false.
+   */
+  isUsed(nonce: string, expiresAt: number): boolean | Promise<boolean>;
+}
+
+export interface Captcha {
+  /** A fresh challenge to pass to the widget: `renderCaptcha(el, captcha.challenge())`. */
+  challenge(): { scramble: Move[]; token: string };
+  /** Check the hidden field's value (JSON string) or the parsed `{ token, moves }`. Each solve passes once. */
+  verify(response: unknown): Promise<VerifyResult>;
+}
+
+/**
+ * The simple server API. Everything is optional on a single server.
+ * - `secret`: defaults to `process.env.CUBE_CAPTCHA_SECRET`, else random per process.
+ *   Set it when you run several servers or need tokens to survive a restart.
+ * - `nonceStore`: defaults to an in-memory store. Use a shared one with several servers.
+ */
+export declare function createCaptcha(options?: {
+  secret?: string;
+  scrambleLength?: number;
+  ttlSeconds?: number;
+  maxMoves?: number;
+  nonceStore?: NonceStore;
+}): Captcha;
+
+/** The default in-memory `NonceStore`. */
+export declare function memoryNonceStore(): NonceStore;

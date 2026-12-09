@@ -20,7 +20,7 @@ const FAST_TURN_MS = 80;
 const VIEW_MS = 260;
 const SCRAMBLE_MS = 500;
 const CAM_DIST = 11;
-const MODE_KEY = 'rubiks-captcha-controls';
+const MODE_KEY = 'cube-captcha-controls';
 
 const ease = (t) => t * t * (3 - 2 * t);
 
@@ -60,15 +60,15 @@ const clock = (ms) => {
 
 export function renderCaptcha(target, options = {}) {
   const root = typeof target === 'string' ? document.querySelector(target) : target;
-  if (!root) throw new Error('rubiks-captcha: target element not found');
-  return new RubiksCaptcha(root, options);
+  if (!root) throw new Error('cube-captcha: target element not found');
+  return new CubeCaptcha(root, options);
 }
 
-export class RubiksCaptcha {
+export class CubeCaptcha {
   constructor(root, options = {}) {
     this.opts = {
       scrambleLength: DEFAULT_SCRAMBLE_LENGTH,
-      inputName: 'rubiks-captcha-response',
+      inputName: 'cube-captcha-response',
       theme: 'light',
       size: 260,
       keyboard: true,
@@ -90,16 +90,31 @@ export class RubiksCaptcha {
     injectStyles();
     this._buildBox();
     this._start(this.opts.scramble);
+    if (this.opts.challengeUrl && !this.opts.scramble) this._loading = this._fetchChallenge();
+  }
+
+  // Get { scramble, token } from your server (captcha.challenge() on the server side).
+  async _fetchChallenge() {
+    try {
+      const res = await fetch(this.opts.challengeUrl, { credentials: 'same-origin', cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      this.setChallenge(await res.json());
+    } catch (err) {
+      console.error('cube-captcha: could not load a challenge from challengeUrl', err);
+    } finally {
+      this._loading = null;
+    }
   }
 
   /** Show the cube. Clicking the box does this; the cube is built on first open. */
   open() {
     if (this.solved || this._opening || (this.el && !this.el.hidden)) return;
     this._opening = true;
-    this.box.classList.add('rcap-box--busy');
-    setTimeout(() => {
+    this.box.classList.add('ccap-box--busy');
+    setTimeout(async () => {
+      await this._loading;
       this._opening = false;
-      this.box.classList.remove('rcap-box--busy');
+      this.box.classList.remove('ccap-box--busy');
       this._ensurePanel();
       this.el.hidden = false;
       this._place();
@@ -150,8 +165,8 @@ export class RubiksCaptcha {
   /** "keyboard" or "buttons". `remember` saves it as this browser's preference. */
   setControls(mode, remember = false) {
     this.opts.controls = mode === 'buttons' ? 'buttons' : 'keyboard';
-    this.el.classList.toggle('rcap--buttons', mode === 'buttons');
-    this.el.classList.toggle('rcap--keys', mode !== 'buttons');
+    this.el.classList.toggle('ccap--buttons', mode === 'buttons');
+    this.el.classList.toggle('ccap--keys', mode !== 'buttons');
     const keys = mode !== 'buttons';
     this.helpList.innerHTML = (keys
       ? ['Type U, D, L, R, F or B to turn that face clockwise', 'Hold Shift to turn it the other way']
@@ -191,8 +206,8 @@ export class RubiksCaptcha {
 
   _buildBox() {
     const box = (this.box = document.createElement('div'));
-    box.className = `rcap-box rcap--${this.opts.theme} ${this.opts.className}`.trim();
-    box.innerHTML = `<button type="button" class="rcap-check" role="checkbox" aria-checked="false" aria-label="I'm not a robot"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4.5 12.5l5 5L20 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="rcap-label">I'm not a robot</span><span class="rcap-brand" aria-hidden="true"><svg viewBox="0 0 12 12" width="14" height="14">${[0, 4, 8].flatMap((y) => [0, 4, 8].map((x) => `<rect x="${x}" y="${y}" width="3.4" height="3.4" rx=".7"/>`)).join('')}</svg>cube check</span><input type="hidden">`;
+    box.className = `ccap-box ccap--${this.opts.theme} ${this.opts.className}`.trim();
+    box.innerHTML = `<button type="button" class="ccap-check" role="checkbox" aria-checked="false" aria-label="I'm not a robot"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4.5 12.5l5 5L20 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="ccap-label">I'm not a robot</span><span class="ccap-brand" aria-hidden="true"><svg viewBox="0 0 12 12" width="14" height="14">${[0, 4, 8].flatMap((y) => [0, 4, 8].map((x) => `<rect x="${x}" y="${y}" width="3.4" height="3.4" rx=".7"/>`)).join('')}</svg>cube check</span><input type="hidden">`;
     this.check = box.querySelector('button');
     this.input = box.querySelector('input');
     this.input.name = this.opts.inputName;
@@ -214,7 +229,7 @@ export class RubiksCaptcha {
       this.gl.resize(Math.round(this.opts.size * Math.min(devicePixelRatio || 1, 2)));
       this.gl.onRestore = () => this._requestFrame();
     } else {
-      this.el.querySelector('.rcap-stage').textContent = 'This check needs WebGL, which this browser has turned off.';
+      this.el.querySelector('.ccap-stage').textContent = 'This check needs WebGL, which this browser has turned off.';
     }
     this._bindEvents();
     this._changed();
@@ -232,7 +247,7 @@ export class RubiksCaptcha {
 
   _setChecked(on) {
     this.check.setAttribute('aria-checked', String(on));
-    this.box.classList.toggle('rcap-box--checked', on);
+    this.box.classList.toggle('ccap-box--checked', on);
   }
 
   _start(scramble) {
@@ -241,7 +256,7 @@ export class RubiksCaptcha {
     this.solved = false;
     this._scrambling = false;
     this._cancelTurns();
-    this.el?.classList.remove('rcap--solved', 'rcap--scrambling');
+    this.el?.classList.remove('ccap--solved', 'ccap--scrambling');
     this.input.value = '';
     this._setChecked(false);
     this._retry();
@@ -262,7 +277,7 @@ export class RubiksCaptcha {
   _playScramble() {
     this._needsScramble = false;
     this._scrambling = true;
-    this.el.classList.add('rcap--scrambling');
+    this.el.classList.add('ccap--scrambling');
     const moves = this.scramble, n = moves.length;
     let applied = 0;
     const anim = { normal: [0, 0, 1], angle: 0, test: () => false };
@@ -270,7 +285,7 @@ export class RubiksCaptcha {
       while (applied < n) applyMove(this.cube, moves[applied++]);
       this.active = null;
       this._scrambling = false;
-      this.el.classList.remove('rcap--scrambling');
+      this.el.classList.remove('ccap--scrambling');
       this._startTimer();
       this._changed();
     };
@@ -296,7 +311,7 @@ export class RubiksCaptcha {
     clearInterval(this._timer);
     this.deadline = 0;
     this.expired = false;
-    this.el?.classList.remove('rcap--expired');
+    this.el?.classList.remove('ccap--expired');
     this.reset();
     if (this.el && !this.el.hidden) this._startTimer();
   }
@@ -320,7 +335,7 @@ export class RubiksCaptcha {
     clearInterval(this._timer);
     this.expired = true;
     this._cancelTurns();
-    this.el?.classList.add('rcap--expired');
+    this.el?.classList.add('ccap--expired');
     if (this.el) this._changed();
     this.opts.onTimeout?.();
   }
@@ -365,7 +380,7 @@ export class RubiksCaptcha {
     this.solved = true;
     clearInterval(this._timer);
     this.queue = [];
-    this.el.classList.add('rcap--solved');
+    this.el.classList.add('ccap--solved');
     const res = this.getResponse();
     this.input.value = JSON.stringify(res.token ? { token: res.token, moves: res.moves } : res);
     this.input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -383,32 +398,32 @@ export class RubiksCaptcha {
     else if (this.deadline) text = clock(left);
     else if (limit > 0) text = clock(limit * 1000);
     if (this.countEl.textContent !== text) this.countEl.textContent = text;
-    this.countEl.classList.toggle('rcap-count--low', !this.solved && this.deadline > 0 && left <= 30000);
-    for (const b of this.el.querySelectorAll('.rcap-moves button')) b.disabled = this._locked;
+    this.countEl.classList.toggle('ccap-count--low', !this.solved && this.deadline > 0 && left <= 30000);
+    for (const b of this.el.querySelectorAll('.ccap-moves button')) b.disabled = this._locked;
     this._requestFrame();
   }
 
   _buildDom() {
     const el = (this.el = document.createElement('div'));
-    el.className = `rcap rcap-panel${this.opts.inline ? ' rcap-panel--inline' : ''} rcap--${this.opts.theme} ${this.opts.className}`.trim();
+    el.className = `ccap ccap-panel${this.opts.inline ? ' ccap-panel--inline' : ''} ccap--${this.opts.theme} ${this.opts.className}`.trim();
     el.hidden = true;
     el.tabIndex = 0;
     el.setAttribute('role', 'group');
-    el.setAttribute('aria-label', "Rubik's cube verification");
-    el.style.setProperty('--rcap-size', `${this.opts.size}px`);
+    el.setAttribute('aria-label', "Cube puzzle verification");
+    el.style.setProperty('--ccap-size', `${this.opts.size}px`);
     const btn = (attr, label, text) => `<button type="button" ${attr} aria-label="${label}">${text}</button>`;
     el.innerHTML = `
-<div class="rcap-title">Solve the cube</div>
-<div class="rcap-stage"><canvas class="rcap-canvas" aria-hidden="true"></canvas>
-${this.opts.orbitHint ? '<svg class="rcap-orbit" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5l4.5 2.4v5.2L12 15.5l-4.5-2.4V7.9zM7.5 7.9l4.5 2.4 4.5-2.4M12 10.3v5.2M5.2 10.6C2.9 11.5 1.8 12.5 1.8 13.6c0 2.6 4.6 4.6 10.2 4.6s10.2-2 10.2-4.6c0-1.1-1.1-2.1-3-2.9M17.6 18.9l2.6-1.3-1.2-2.6"/></svg>' : ''}
-<div class="rcap-done" aria-hidden="true"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Verified</div>
-<div class="rcap-out"><span>Time's up</span><button type="button" data-action="retry">Try again</button></div></div>
-<div class="rcap-moves">${FACE_ORDER.map((f) => `<div class="rcap-face" style="--face:${this.palette[FACES[f].color]}"><span><i></i>${f}</span>${btn(`data-move="${f}" title="${f} (key ${f})"`, `Turn ${FACE_NAMES[f]} face clockwise`, '&#8635;')}${btn(`data-move="${f}'" title="${f}' (Shift+${f})"`, `Turn ${FACE_NAMES[f]} face counter-clockwise`, '&#8634;')}</div>`).join('')}</div>
-<div class="rcap-foot"><span class="rcap-count" role="timer"></span><span class="rcap-help"><button type="button" class="rcap-link" aria-haspopup="true">Controls</button><span class="rcap-pop" role="tooltip"><ul></ul><button type="button" class="rcap-link" data-action="mode"></button></span></span></div>`;
+<div class="ccap-title">Solve the cube</div>
+<div class="ccap-stage"><canvas class="ccap-canvas" aria-hidden="true"></canvas>
+${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5l4.5 2.4v5.2L12 15.5l-4.5-2.4V7.9zM7.5 7.9l4.5 2.4 4.5-2.4M12 10.3v5.2M5.2 10.6C2.9 11.5 1.8 12.5 1.8 13.6c0 2.6 4.6 4.6 10.2 4.6s10.2-2 10.2-4.6c0-1.1-1.1-2.1-3-2.9M17.6 18.9l2.6-1.3-1.2-2.6"/></svg>' : ''}
+<div class="ccap-done" aria-hidden="true"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Verified</div>
+<div class="ccap-out"><span>Time's up</span><button type="button" data-action="retry">Try again</button></div></div>
+<div class="ccap-moves">${FACE_ORDER.map((f) => `<div class="ccap-face" style="--face:${this.palette[FACES[f].color]}"><span><i></i>${f}</span>${btn(`data-move="${f}" title="${f} (key ${f})"`, `Turn ${FACE_NAMES[f]} face clockwise`, '&#8635;')}${btn(`data-move="${f}'" title="${f}' (Shift+${f})"`, `Turn ${FACE_NAMES[f]} face counter-clockwise`, '&#8634;')}</div>`).join('')}</div>
+<div class="ccap-foot"><span class="ccap-count" role="timer"></span><span class="ccap-help"><button type="button" class="ccap-link" aria-haspopup="true">Controls</button><span class="ccap-pop" role="tooltip"><ul></ul><button type="button" class="ccap-link" data-action="mode"></button></span></span></div>`;
     this.canvas = el.querySelector('canvas');
-    this.countEl = el.querySelector('.rcap-count');
+    this.countEl = el.querySelector('.ccap-count');
     this.modeBtn = el.querySelector('[data-action=mode]');
-    this.helpList = el.querySelector('.rcap-pop ul');
+    this.helpList = el.querySelector('.ccap-pop ul');
     this.setControls(this.opts.controls);
     (this.opts.inline ? this.root : document.body).appendChild(el);
   }
@@ -456,7 +471,8 @@ ${this.opts.orbitHint ? '<svg class="rcap-orbit" viewBox="0 0 24 24" width="26" 
       const { move, action } = b.dataset;
       if (move) this.turn(move);
       else if (action === 'retry') {
-        this._retry();
+        if (this.opts.challengeUrl) this._fetchChallenge();
+        else this._retry();
         el.focus({ preventScroll: true });
       } else if (action === 'mode') {
         this.setControls(this.opts.controls === 'buttons' ? 'keyboard' : 'buttons', true);

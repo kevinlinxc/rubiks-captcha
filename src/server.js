@@ -9,7 +9,7 @@ function sign(secret, payload) {
 
 function requireSecret(secret) {
   if (typeof secret !== 'string' || secret.length < 16) {
-    throw new Error('rubiks-captcha: secret must be a string of at least 16 characters');
+    throw new Error('cube-captcha: secret must be a string of at least 16 characters');
   }
 }
 
@@ -45,6 +45,58 @@ export async function verifySolution({ secret, token, moves, maxMoves = 2000, is
   // Checked last so a failed attempt doesn't burn the challenge.
   if (isNonceUsed && (await isNonceUsed(data.n, data.e))) return { ok: false, reason: 'replayed' };
   return { ok: true, nonce: data.n, expiresAt: data.e, moveCount: moves.length };
+}
+
+/**
+ * The easy way: one object that issues challenges and checks responses.
+ * The secret defaults to a random one per process and used challenges are
+ * remembered in memory. That's all a single server needs. With several servers,
+ * share a `secret` and pass a `nonceStore` backed by Redis or your database.
+ */
+export function createCaptcha({
+  secret = process.env.CUBE_CAPTCHA_SECRET || b64url(randomBytes(32)),
+  scrambleLength = DEFAULT_SCRAMBLE_LENGTH,
+  ttlSeconds = 600,
+  maxMoves = 2000,
+  nonceStore = memoryNonceStore(),
+} = {}) {
+  requireSecret(secret);
+  return {
+    /** `{ scramble, token }` to hand to the widget. */
+    challenge() {
+      const { scramble, token } = createChallenge({ secret, scrambleLength, ttlSeconds });
+      return { scramble, token };
+    },
+    /**
+     * Check the widget's response: the hidden field's value (a JSON string)
+     * or the parsed `{ token, moves }`. Each solved challenge passes once.
+     */
+    async verify(response) {
+      let data = response;
+      if (typeof response === 'string') {
+        try {
+          data = JSON.parse(response);
+        } catch {
+          return { ok: false, reason: 'malformed-token' };
+        }
+      }
+      return verifySolution({ secret, token: data?.token, moves: data?.moves, maxMoves, isNonceUsed: nonceStore.isUsed });
+    },
+  };
+}
+
+/** Remembers used challenges in this process until they expire. */
+export function memoryNonceStore() {
+  const used = new Map();
+  return {
+    isUsed(nonce, expiresAt) {
+      const now = Date.now();
+      for (const [n, e] of used) if (e < now) used.delete(n);
+      if (used.has(nonce)) return true;
+      used.set(nonce, expiresAt);
+      return false;
+    },
+  };
 }
 
 export { checkSolution, generateScramble } from './core.js';

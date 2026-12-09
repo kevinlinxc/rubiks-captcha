@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createChallenge, verifySolution } from '../src/server.js';
+import { createCaptcha, createChallenge, verifySolution } from '../src/server.js';
 import { invertMove } from '../src/core.js';
 
 const secret = 'test-secret-0123456789';
@@ -40,4 +40,19 @@ test('replay hook rejects reused nonces', async () => {
 
 test('short secrets are refused', () => {
   assert.throws(() => createChallenge({ secret: 'short' }));
+});
+
+test('createCaptcha: zero-config round trip, string or object, one use each', async () => {
+  const captcha = createCaptcha();
+  const c = captcha.challenge();
+  const field = JSON.stringify({ token: c.token, moves: solve(c.scramble) });
+  assert.equal((await captcha.verify(field)).ok, true);
+  assert.equal((await captcha.verify(field)).reason, 'replayed');
+  const d = captcha.challenge();
+  assert.equal((await captcha.verify({ token: d.token, moves: ['R'] })).reason, 'not-solved');
+  assert.equal((await captcha.verify({ token: d.token, moves: solve(d.scramble) })).ok, true);
+  assert.equal((await captcha.verify('not json')).reason, 'malformed-token');
+  assert.equal((await captcha.verify(undefined)).reason, 'missing-token');
+  // A different instance has a different random secret.
+  assert.equal((await createCaptcha().verify(field)).reason, 'bad-signature');
 });

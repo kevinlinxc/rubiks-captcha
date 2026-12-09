@@ -1,4 +1,4 @@
-export { renderCaptcha, RubiksCaptcha } from './widget.js';
+export { renderCaptcha, CubeCaptcha } from './widget.js';
 export {
   DEFAULT_SCRAMBLE_LENGTH,
   FACES,

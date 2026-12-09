@@ -11,9 +11,9 @@ export default defineConfig(({ mode }) => {
       target: 'es2020',
       lib: {
         entry,
-        name: 'RubiksCaptcha',
+        name: 'CubeCaptcha',
         formats: [standalone ? 'iife' : 'es'],
-        fileName: (format) => (format === 'iife' ? 'rubiks-captcha.iife.js' : 'rubiks-captcha.js'),
+        fileName: (format) => (format === 'iife' ? 'cube-captcha.iife.js' : 'cube-captcha.js'),
       },
       minify: true,
       rollupOptions: { output: { minify: true } },
