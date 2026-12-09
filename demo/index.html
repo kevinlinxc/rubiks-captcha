@@ -49,6 +49,10 @@
 
     /* ---------- entrance ---------- */
     .card { animation: cardIn .7s cubic-bezier(.2,.7,.2,1) both; }
+    .card.replay { animation-name: cardIn2; }
+    .card.replay [style*="--i"] { animation-name: rise2; }
+    @keyframes cardIn2 { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+    @keyframes rise2 { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
     [style*="--i"] { animation: rise .6s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i) * 70ms + 180ms); }
     @keyframes cardIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
     @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -68,8 +72,26 @@
     .opt { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; margin: 6px 0; }
     .opt code { font-size: 13px; }
     .opt input[type=number], .opt input[type=text], .opt select { font: inherit; padding: 3px 6px; width: 100%; box-sizing: border-box; }
-    #config pre { background: rgba(127,127,127,.1); border-radius: 6px; padding: 10px; font-size: 12px; white-space: pre-wrap; word-break: break-all; margin: 6px 0 0; }
+    #config pre { background: rgba(127,127,127,.1); border-radius: 6px; padding: 10px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
     #config h3 { margin: 18px 0 0; font-size: 14px; }
+    #update { width: 100%; margin-top: 10px; padding: 8px; font: 600 14px system-ui, sans-serif; color: #fff; background: #111; border: 0; border-radius: 8px; cursor: pointer; transition: background .15s, box-shadow .2s; }
+    #update:hover { background: #333; }
+    #update.pending { background: #2563eb; box-shadow: 0 0 0 4px rgba(37,99,235,.2); }
+    body.dark #update { color: #111; background: #f2f2f5; }
+    body.dark #update.pending { color: #fff; background: #3b82f6; }
+    .codehead { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 18px; }
+    #config .codehead h3 { margin: 0; }
+    #config #code { white-space: pre; overflow-x: auto; }
+    #config pre { font: 12px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+    .copy { padding: 2px 8px; font: 11px system-ui, sans-serif; color: inherit; background: rgba(127,127,127,.14);
+      border: 1px solid rgba(127,127,127,.25); border-radius: 5px; cursor: pointer; opacity: .75; transition: opacity .15s, background .15s; }
+    .copy:hover { opacity: 1; background: rgba(127,127,127,.24); }
+    .copy.done { color: #1f9d55; opacity: 1; }
+    /* TypeScript highlighting (GitHub-like) */
+    .ts .k { color: #cf222e; } .ts .s { color: #0a3069; } .ts .c { color: #6e7781; font-style: italic; }
+    .ts .f { color: #8250df; } .ts .p { color: #0550ae; } .ts .t { color: #953800; } .ts .n { color: #0550ae; }
+    body.dark .ts .k { color: #ff7b72; } body.dark .ts .s { color: #a5d6ff; } body.dark .ts .c { color: #8b949e; }
+    body.dark .ts .f { color: #d2a8ff; } body.dark .ts .p { color: #79c0ff; } body.dark .ts .t { color: #ffa657; } body.dark .ts .n { color: #79c0ff; }
   </style>
 </head>
 <body>
@@ -107,15 +129,17 @@
       <label class="opt"><code>scrambleLength</code><input name="scrambleLength" type="number" min="1" max="100" value="25" /></label>
       <label class="opt"><code>timeLimit</code><input name="timeLimit" type="number" min="0" max="3600" step="10" value="300" /></label>
       <label class="opt"><code>controls</code><select name="controls"><option>keyboard</option><option>buttons</option></select></label>
+      <label class="opt"><code>showScramble</code><input name="showScramble" type="checkbox" /></label>
       <label class="opt"><code>orbitHint</code><input name="orbitHint" type="checkbox" checked /></label>
       <label class="opt"><code>keyboard</code><input name="keyboard" type="checkbox" checked /></label>
       <label class="opt"><code>theme</code><span><input name="theme" type="checkbox" /> dark</span></label>
       <label class="opt"><code>size</code><input name="size" type="number" min="160" max="480" step="20" value="260" /></label>
       <label class="opt"><code>inputName</code><input name="inputName" type="text" value="rubiks-captcha-response" /></label>
+      <button type="button" id="update">Update</button>
     </fieldset>
-    <h3>Code</h3>
-    <pre id="code"></pre>
-    <h3>Hidden field value</h3>
+    <div class="codehead"><h3>Code</h3><button type="button" class="copy" data-copy="code">Copy</button></div>
+    <pre id="code" class="ts"></pre>
+    <div class="codehead"><h3>Server state</h3><button type="button" class="copy" data-copy="out">Copy</button></div>
     <pre id="out">(not solved yet)</pre>
   </aside>
   <script type="module">
@@ -125,7 +149,7 @@
     const submit = signup.querySelector('button[type=submit]');
     const out = document.getElementById('out');
     const welcome = document.getElementById('welcome');
-    const DEFAULTS = { scrambleLength: 25, timeLimit: 300, controls: 'keyboard', orbitHint: true, keyboard: true, theme: 'light', size: 260, inputName: 'rubiks-captcha-response' };
+    const DEFAULTS = { scrambleLength: 25, timeLimit: 300, showScramble: false, controls: 'keyboard', orbitHint: true, keyboard: true, theme: 'light', size: 260, inputName: 'rubiks-captcha-response' };
     let cap;
 
     function readOptions() {
@@ -153,7 +177,8 @@
         ...o,
         onSuccess(res) {
           submit.disabled = false;
-          out.textContent = JSON.stringify(res);
+          // One key per line, arrays kept inline so they wrap at the commas.
+          out.textContent = JSON.stringify(res, null, 2).replace(/\[[^\]]*\]/g, (a) => JSON.stringify(JSON.parse(a)).replace(/,/g, ', '));
         },
         onTimeout() {
           out.textContent = 'onTimeout() fired';
@@ -161,10 +186,72 @@
       });
       const changed = Object.fromEntries(Object.entries(o).filter(([k, v]) => DEFAULTS[k] !== v));
       const body = Object.entries(changed).map(([k, v]) => `  ${k}: ${JSON.stringify(v).replace(/"/g, "'")},`).join('\n');
-      document.getElementById('code').textContent =
-        `renderCaptcha('#captcha', {\n  scramble, token, // from createChallenge()\n${body ? body + '\n' : ''}  onSuccess: (res) => { /* enable submit */ },\n  onTimeout: () => { /* e.g. setChallenge() with a fresh scramble */ },\n});`;
+      setCode([
+        "import { renderCaptcha, type CaptchaResponse } from 'rubiks-captcha';",
+        '',
+        '// scramble and token come from createChallenge() on your server',
+        "const captcha = renderCaptcha('#captcha', {",
+        '  scramble,',
+        '  token,',
+        ...(body ? [body] : []),
+        '  onSuccess: (res: CaptchaResponse) => {',
+        '    submitButton.disabled = false;',
+        '  },',
+        '  onTimeout: () => {',
+        '    // e.g. fetch a fresh challenge and call captcha.setChallenge()',
+        '  },',
+        '});',
+      ].join('\n'));
     }
-    opts.addEventListener('change', mount);
+    // Options apply on Update, which also resets the form so you can try again.
+    const update = document.getElementById('update');
+    opts.addEventListener('input', () => update.classList.add('pending'));
+    update.addEventListener('click', () => {
+      update.classList.remove('pending');
+      const card = document.querySelector('.card');
+      card.classList.remove('replay');
+      void card.offsetWidth;
+      card.classList.add('replay');
+      mount();
+    });
+
+    // Tiny TypeScript highlighter: enough for the snippet above, no dependency.
+    const TS = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`[^`]*`)|\b(import|from|export|const|let|type|interface|await|async|return|new|true|false|null|undefined)\b|\b(\d+(?:\.\d+)?)\b|\b([A-Z]\w*)\b|\b([a-zA-Z_$][\w$]*)(?=\s*\()|\b([a-zA-Z_$][\w$]*)(?=\s*:(?!:))/g;
+    const esc = (t) => t.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function highlight(src) {
+      let html = '', last = 0;
+      for (const m of src.matchAll(TS)) {
+        const cls = ['c', 's', 'k', 'n', 't', 'f', 'p'][m.slice(1).findIndex((g) => g !== undefined)];
+        html += esc(src.slice(last, m.index)) + `<span class="${cls}">${esc(m[0])}</span>`;
+        last = m.index + m[0].length;
+      }
+      return html + esc(src.slice(last));
+    }
+    function setCode(src) {
+      const el = document.getElementById('code');
+      el.dataset.src = src;
+      el.innerHTML = highlight(src);
+    }
+
+    document.getElementById('config').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.copy');
+      if (!btn) return;
+      const pre = document.getElementById(btn.dataset.copy);
+      const text = pre.dataset.src ?? pre.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const ta = Object.assign(document.createElement('textarea'), { value: text });
+        document.body.append(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      btn.textContent = 'Copied';
+      btn.classList.add('done');
+      clearTimeout(btn._t);
+      btn._t = setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1400);
+    });
 
     const toggle = document.getElementById('cfg-toggle');
     const showConfig = (show) => {

@@ -18,6 +18,7 @@ const FACE_ORDER = ['U', 'F', 'R', 'D', 'B', 'L'];
 const TURN_MS = 170;
 const FAST_TURN_MS = 80;
 const VIEW_MS = 260;
+const SCRAMBLE_MS = 130;
 const CAM_DIST = 11;
 const MODE_KEY = 'rubiks-captcha-controls';
 
@@ -76,6 +77,7 @@ export class RubiksCaptcha {
       inline: false,
       className: '',
       timeLimit: 300,
+      showScramble: false,
       ...options,
     };
     this.palette = { ...DEFAULT_PALETTE, ...(this.opts.theme === 'dark' && { body: '#0b1020' }), ...this.opts.palette };
@@ -101,7 +103,8 @@ export class RubiksCaptcha {
       this._ensurePanel();
       this.el.hidden = false;
       this._place();
-      if (!this.deadline) this._startTimer();
+      if (this._needsScramble) this._playScramble();
+      else if (!this.deadline) this._startTimer();
       if (!this.opts.inline) {
         this.el.focus({ preventScroll: true });
         for (const [t, ev, fn] of this._docListeners) t.addEventListener(ev, fn, true);
@@ -119,6 +122,7 @@ export class RubiksCaptcha {
 
   reset() {
     if (this._locked) return;
+    this._needsScramble = false;
     this._cancelTurns();
     this.moves = [];
     this.cube = applyMoves(createSolvedCube(), this.scramble);
@@ -172,7 +176,7 @@ export class RubiksCaptcha {
   }
 
   get _locked() {
-    return this.solved || this.expired;
+    return this.solved || this.expired || this._scrambling;
   }
 
   destroy() {
@@ -235,11 +239,54 @@ export class RubiksCaptcha {
     this.scramble = scramble ? [...scramble] : generateScramble(this.opts.scrambleLength);
     this.scramble.forEach(parseMove);
     this.solved = false;
-    this.queue = [];
-    this.el?.classList.remove('rcap--solved');
+    this._scrambling = false;
+    this._cancelTurns();
+    this.el?.classList.remove('rcap--solved', 'rcap--scrambling');
     this.input.value = '';
     this._setChecked(false);
     this._retry();
+    if (this.opts.showScramble) {
+      // Start solved and play the scramble when the cube first shows.
+      clearInterval(this._timer);
+      this.deadline = 0;
+      this.cube = createSolvedCube();
+      this._needsScramble = true;
+      if (this.el && !this.el.hidden) this._playScramble();
+      else if (this.el) this._changed();
+    }
+  }
+
+  // Animate the scramble on a solved cube; the user gets control (and the clock starts) after.
+  _playScramble() {
+    this._needsScramble = false;
+    this._scrambling = true;
+    this.el.classList.add('rcap--scrambling');
+    const ms = this._reduced?.matches ? 0 : SCRAMBLE_MS;
+    const run = (i) => {
+      if (!this._scrambling) return;
+      if (i === this.scramble.length) {
+        this._scrambling = false;
+        this.el.classList.remove('rcap--scrambling');
+        this._startTimer();
+        return this._changed();
+      }
+      const move = this.scramble[i];
+      const { normal, sign } = parseMove(move);
+      const anim = { normal, angle: 0, test: (c) => inLayer(c, move) };
+      this.active = { anim };
+      this.active.task = this._animate(
+        ms,
+        (t) => (anim.angle = (sign * Math.PI * ease(t)) / 2),
+        () => {
+          this.active = null;
+          applyMove(this.cube, move);
+          this._changed();
+          run(i + 1);
+        },
+      );
+    };
+    this._changed();
+    run(0);
   }
 
   // Back to the scramble with a fresh clock. The clock starts on first open.
@@ -328,7 +375,8 @@ export class RubiksCaptcha {
   _changed() {
     const left = this.deadline - Date.now(), limit = +this.opts.timeLimit;
     let text = '';
-    if (this.solved) text = limit > 0 ? `Solved with ${clock(left)} left` : 'Solved';
+    if (this._scrambling) text = 'Scrambling...';
+    else if (this.solved) text = limit > 0 ? `Solved with ${clock(left)} left` : 'Solved';
     else if (this.expired) text = '0:00';
     else if (this.deadline) text = clock(left);
     else if (limit > 0) text = clock(limit * 1000);
