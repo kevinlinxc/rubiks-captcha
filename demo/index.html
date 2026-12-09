@@ -50,10 +50,6 @@
 
     /* ---------- entrance ---------- */
     .card { animation: cardIn .7s cubic-bezier(.2,.7,.2,1) both; }
-    .card.replay { animation-name: cardIn2; }
-    .card.replay [style*="--i"] { animation-name: rise2; }
-    @keyframes cardIn2 { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
-    @keyframes rise2 { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
     [style*="--i"] { animation: rise .6s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i) * 70ms + 180ms); }
     @keyframes cardIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
     @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -77,11 +73,6 @@
     .opt input[type=number], .opt input[type=text], .opt select { font: inherit; padding: 3px 6px; width: 100%; box-sizing: border-box; }
     #config pre { background: rgba(127,127,127,.1); border-radius: 6px; padding: 10px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
     #config h3 { margin: 18px 0 0; font-size: 14px; }
-    #update { width: 100%; margin-top: 10px; padding: 8px; font: 600 14px system-ui, sans-serif; color: #fff; background: #111; border: 0; border-radius: 8px; cursor: pointer; transition: background .15s, box-shadow .2s; }
-    #update:hover { background: #333; }
-    #update.pending { background: #2563eb; box-shadow: 0 0 0 4px rgba(37,99,235,.2); }
-    body.dark #update { color: #111; background: #f2f2f5; }
-    body.dark #update.pending { color: #fff; background: #3b82f6; }
     .codehead { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 18px; }
     #config .codehead h3 { margin: 0; }
     #config pre.ts { white-space: pre; overflow-x: auto; }
@@ -138,7 +129,6 @@
       <label class="opt"><code>theme</code><span><input name="theme" type="checkbox" /> dark</span></label>
       <label class="opt"><code>size</code><input name="size" type="number" min="160" max="480" step="20" value="260" /></label>
       <label class="opt"><code>inputName</code><input name="inputName" type="text" value="cube-captcha-response" /></label>
-      <button type="button" id="update">Update</button>
     </fieldset>
     <div class="codehead"><h3>Server (Node)</h3><button type="button" class="copy" data-copy="code-server">Copy</button></div>
     <pre id="code-server" class="ts"></pre>
@@ -217,16 +207,18 @@
           : "renderCaptcha('#captcha', { challengeUrl: '/captcha' });",
       ].join('\n'));
     }
-    // Options apply on Update, which also resets the form so you can try again.
-    const update = document.getElementById('update');
-    opts.addEventListener('input', () => update.classList.add('pending'));
-    update.addEventListener('click', () => {
-      update.classList.remove('pending');
-      const card = document.querySelector('.card');
-      card.classList.remove('replay');
-      void card.offsetWidth;
-      card.classList.add('replay');
-      mount();
+    // Options live in the URL. Changing one reloads the page with it, so the
+    // form, cube and code all start fresh, and a reload or shared link keeps them.
+    for (const [k, v] of new URLSearchParams(location.search)) {
+      const el = opts.elements[k];
+      if (!el) continue;
+      if (el.type === 'checkbox') el.checked = k === 'theme' ? v === 'dark' : v === 'true';
+      else el.value = v;
+    }
+    opts.addEventListener('change', () => {
+      const changed = Object.entries(readOptions()).filter(([k, v]) => DEFAULTS[k] !== v);
+      const qs = new URLSearchParams(changed.map(([k, v]) => [k, String(v)])).toString();
+      location.replace(location.pathname + (qs ? `?${qs}` : ''));
     });
 
     // Tiny TypeScript highlighter: enough for the snippet above, no dependency.
