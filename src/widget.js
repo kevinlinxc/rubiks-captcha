@@ -75,7 +75,7 @@ export class CubeCaptcha {
       orbitHint: true,
       inline: false,
       className: '',
-      timeLimit: 300,
+      timeLimit: 600,
       scrambleAnimation: true,
       ...options,
     };

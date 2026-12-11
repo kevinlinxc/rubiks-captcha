@@ -13,7 +13,7 @@ function requireSecret(secret) {
   }
 }
 
-export function createChallenge({ secret, scrambleLength = DEFAULT_SCRAMBLE_LENGTH, ttlSeconds = 600 } = {}) {
+export function createChallenge({ secret, scrambleLength = DEFAULT_SCRAMBLE_LENGTH, ttlSeconds = 900 } = {}) {
   requireSecret(secret);
   const scramble = generateScramble(scrambleLength, () => randomInt(0, 2 ** 32) / 2 ** 32);
   const nonce = b64url(randomBytes(12));
@@ -56,7 +56,7 @@ export async function verifySolution({ secret, token, moves, maxMoves = 2000, is
 export function createCaptcha({
   secret = process.env.CUBE_CAPTCHA_SECRET || b64url(randomBytes(32)),
   scrambleLength = DEFAULT_SCRAMBLE_LENGTH,
-  ttlSeconds = 600,
+  ttlSeconds = 900,
   maxMoves = 2000,
   nonceStore = memoryNonceStore(),
 } = {}) {

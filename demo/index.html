@@ -121,7 +121,7 @@
     <fieldset id="opts">
       <legend>Options</legend>
       <label class="opt"><code>scrambleLength</code><input name="scrambleLength" type="number" min="1" max="100" value="25" /></label>
-      <label class="opt"><code>timeLimit</code><input name="timeLimit" type="number" min="0" max="3600" step="10" value="300" /></label>
+      <label class="opt"><code>timeLimit</code><input name="timeLimit" type="number" min="0" max="3600" step="10" value="600" /></label>
       <label class="opt"><code>defaultControls</code><select name="defaultControls"><option>keyboard</option><option>buttons</option></select></label>
       <label class="opt"><code>scrambleAnimation</code><input name="scrambleAnimation" type="checkbox" checked /></label>
       <label class="opt"><code>orbitHint</code><input name="orbitHint" type="checkbox" checked /></label>
@@ -143,7 +143,7 @@
     const submit = signup.querySelector('button[type=submit]');
     const out = document.getElementById('out');
     const welcome = document.getElementById('welcome');
-    const DEFAULTS = { scrambleLength: 25, timeLimit: 300, scrambleAnimation: true, defaultControls: 'keyboard', orbitHint: true, theme: 'light', size: 260, inputName: 'cube-captcha-response' };
+    const DEFAULTS = { scrambleLength: 25, timeLimit: 600, scrambleAnimation: true, defaultControls: 'keyboard', orbitHint: true, theme: 'light', size: 260, inputName: 'cube-captcha-response' };
     let cap;
 
     function readOptions() {

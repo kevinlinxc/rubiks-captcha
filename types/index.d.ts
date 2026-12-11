@@ -43,7 +43,7 @@ export interface CaptchaOptions {
   className?: string;
   /** Cube colours as #rrggbb. Anything left out uses the default. */
   palette?: Partial<Record<'body' | 'white' | 'yellow' | 'red' | 'orange' | 'green' | 'blue', string>>;
-  /** Seconds to solve, counted from the first open. 0 turns the timer off. Default 300. */
+  /** Seconds to solve, counted from the first open. 0 turns the timer off. Default 600. */
   timeLimit?: number;
   /** Start from a solved cube and animate the scramble (over 2 s) when the cube first opens. The clock starts after. Default true. */
   scrambleAnimation?: boolean;

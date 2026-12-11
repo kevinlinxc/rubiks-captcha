@@ -50,7 +50,7 @@ Put `<div id="captcha"></div>` inside your form. Once the cube is solved, the wi
 - **Unpredictable scrambles.** Each challenge is drawn with Node's crypto RNG and signed (HMAC-SHA256) into a token, so the page can't swap in an easier one.
 - **Real verification.** `verify` replays the submitted moves against the signed scramble. A fake "solved" flag doesn't pass.
 - **One use per solve.** Every challenge has a random id (a nonce). `verify` remembers the ids it has accepted until they expire, so the same solved response can't be submitted twice, for example by a bot that solved one cube and replays it for thousands of sign-ups. This is kept in memory by default.
-- **Expiry.** Tokens last 10 minutes (`ttlSeconds: 600`), longer than the 5 minute widget timer.
+- **Expiry.** Tokens last 15 minutes (`ttlSeconds: 900`), longer than the 10 minute widget timer.
 
 ### Several servers
 
@@ -67,7 +67,7 @@ const captcha = createCaptcha({
 });
 ```
 
-`createCaptcha` also takes `scrambleLength` (default 25), `ttlSeconds` (600) and `maxMoves` (2000). `verify` resolves to `{ ok: true, nonce, expiresAt, moveCount }` or `{ ok: false, reason }`, where reason is `missing-token`, `malformed-token`, `bad-signature`, `expired`, `not-solved` or `replayed`.
+`createCaptcha` also takes `scrambleLength` (default 25), `ttlSeconds` (900) and `maxMoves` (2000). `verify` resolves to `{ ok: true, nonce, expiresAt, moveCount }` or `{ ok: false, reason }`, where reason is `missing-token`, `malformed-token`, `bad-signature`, `expired`, `not-solved` or `replayed`.
 
 The lower-level `createChallenge` and `verifySolution` are exported too, if you'd rather manage the secret and replay check yourself.
 
@@ -87,7 +87,7 @@ The lower-level `createChallenge` and `verifySolution` are exported too, if you'
 | `inline` | `false` | Show the cube panel in the page under the box instead of as a floating popup |
 | `className` | | Extra class(es) on both the box and the panel, for your own styling |
 | `palette` | | Cube colours as `#rrggbb`: `body`, `white`, `yellow`, `red`, `orange`, `green`, `blue` |
-| `timeLimit` | `300` | Seconds to solve, counted down in the footer from the first time the cube opens. `0` means no timer. When it runs out the cube locks and shows a Try again button, which restarts the same scramble with a full clock. |
+| `timeLimit` | `600` | Seconds to solve, counted down in the footer from the first time the cube opens. `0` means no timer. When it runs out the cube locks and shows a Try again button, which restarts the same scramble with a full clock. |
 | `scrambleAnimation` | `true` | Start from a solved cube and play the scramble as a 2 second animation when the cube first opens. The user gets control, and the clock starts, once it finishes. |
 | `onTimeout()` | | Called when the countdown reaches zero. Call `setChallenge()` here if you want a fresh scramble and token. |
 | `onSuccess(res)` | | `res = { token, scramble, moves }` |
@@ -103,7 +103,7 @@ The pure cube engine (`applyMoves`, `isSolved`, `checkSolution`, `generateScramb
 
 - **Not bot-proof.** The scramble is sent to the page, so a program can play it backwards.
 - **Hard for most people.** Many people can't solve a full scramble. Lower `scrambleLength` (for example to 5) for casual users.
-- **Token lifetime.** `createChallenge` tokens last 600 seconds by default, longer than the default timer. Keep `ttlSeconds` above `timeLimit`, since Try again keeps the same token.
+- **Token lifetime.** `createChallenge` tokens last 900 seconds by default, longer than the default timer. Keep `ttlSeconds` above `timeLimit`, since Try again keeps the same token.
 - **No screen-reader support.** Offer another way to pass. It also needs WebGL.
 
 ## Development
