@@ -2,7 +2,7 @@
 
 A Rubik's cube captcha.
 
-Demo: 
+Demo: https://kevinlinxc.github.io/rubiks-captcha/
 
 ## Install
 
