@@ -67,6 +67,26 @@ export function viewFaces(view) {
   return { U, F, R, D: OPP[U], B: OPP[F], L: OPP[R] };
 }
 
+// Quaternion for the rotation whose columns are the unit vectors x, y, z.
+function qfromBasis(x, y, z) {
+  const [m00, m11, m22] = [x[0], y[1], z[2]], tr = m00 + m11 + m22;
+  let q;
+  if (tr > 0) {
+    const s = Math.sqrt(tr + 1) * 2;
+    q = [(y[2] - z[1]) / s, (z[0] - x[2]) / s, (x[1] - y[0]) / s, s / 4];
+  } else if (m00 > m11 && m00 > m22) {
+    const s = Math.sqrt(1 + m00 - m11 - m22) * 2;
+    q = [s / 4, (y[0] + x[1]) / s, (z[0] + x[2]) / s, (y[2] - z[1]) / s];
+  } else if (m11 > m22) {
+    const s = Math.sqrt(1 + m11 - m00 - m22) * 2;
+    q = [(y[0] + x[1]) / s, s / 4, (z[1] + y[2]) / s, (z[0] - x[2]) / s];
+  } else {
+    const s = Math.sqrt(1 + m22 - m00 - m11) * 2;
+    q = [(z[0] + x[2]) / s, (z[1] + y[2]) / s, s / 4, (x[1] - y[0]) / s];
+  }
+  return qnorm(q);
+}
+
 const HOME = qmul(qaxis([0, 1, 0], Math.PI / 5), qaxis([1, 0, 0], -Math.PI / 6));
 
 function savedMode() {
@@ -194,6 +214,13 @@ export class CubeCaptcha {
     this._moveView(FACES[this._faces()[k]].normal, (r[1] ? -1 : 1) * Math.PI / 2, true);
   }
 
+  /** Snap back to the standard view (bottom face level), keeping which face is where. */
+  align() {
+    if (!this.el || this._scrambling) return;
+    const f = this._faces(), N = (k) => FACES[f[k]].normal;
+    this._setView(qmul(qfromBasis(N('R'), N('U'), N('F')), HOME));
+  }
+
   _faces() {
     return viewFaces(this._aim || this.view);
   }
@@ -211,7 +238,7 @@ export class CubeCaptcha {
     this.el.classList.toggle('ccap--keys', mode !== 'buttons');
     const keys = mode !== 'buttons';
     this.helpList.innerHTML = (keys
-      ? ['U, D, L, R, F, B turn the face in that spot: F faces you, U is on top', 'Hold Shift to turn it the other way', 'X, Y, Z turn the whole cube']
+      ? ['U, D, L, R, F, B turn the face in that spot: F faces you, U is on top', 'Hold Shift to turn it the other way', 'X, Y, Z turn the whole cube', 'Space straightens the view']
       : ['Each button turns the face in that spot (F faces you); the top row is clockwise']
     ).concat(this.opts.dragToTurn ? ['Drag a face to turn it', 'Drag around the cube or use the arrow keys to look around'] : ['Drag or use the arrow keys to look around']).map((t) => `<li>${t}</li>`).join('');
     this._painted = null;
@@ -481,8 +508,13 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
   // Rotate the view about a camera axis, or a world axis when `world` is set.
   // Steps chain off the last target, so quick presses still land square.
   _moveView(axis, angle, world = false) {
-    const from = this.view, base = this._aim || from, r = qaxis(axis, angle);
-    const to = (this._aim = qnorm(world ? qmul(r, base) : qmul(base, r)));
+    const base = this._aim || this.view, r = qaxis(axis, angle);
+    this._setView(qnorm(world ? qmul(r, base) : qmul(base, r)));
+  }
+
+  _setView(to) {
+    const from = this.view;
+    this._aim = to;
     if (this._viewTask) this._tasks.delete(this._viewTask);
     this._viewTask = this._animate(this._reduced?.matches ? 0 : VIEW_MS, (t) => (this.view = slerp(from, to, ease(t))), () => {
       this._aim = this._viewTask = null;
@@ -609,6 +641,9 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
       if (FACES[k]) {
         e.preventDefault();
         this.turnRelative(e.shiftKey ? `${k}'` : k);
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        this.align();
       } else if (k.length === 1 && 'XYZ'.includes(k)) {
         e.preventDefault();
         this.rotate(e.shiftKey ? `${k.toLowerCase()}'` : k.toLowerCase());

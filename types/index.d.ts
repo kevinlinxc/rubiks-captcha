@@ -69,6 +69,8 @@ export declare class CubeCaptcha {
   turnRelative(move: Move): void;
   /** Whole-cube rotation like a speedcuber's x, y, z. Moves the view only, not a recorded move. */
   rotate(rotation: 'x' | "x'" | 'y' | "y'" | 'z' | "z'"): void;
+  /** Snap to the standard view with the bottom face level, keeping which face is in front (Space). */
+  align(): void;
   undo(): void;
   /** Back to the scrambled start position. */
   reset(): void;
