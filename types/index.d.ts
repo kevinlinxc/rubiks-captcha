@@ -31,6 +31,8 @@ export interface CaptchaOptions {
    * The user can switch; a switch is remembered in this browser and wins over
    * this option next time. Default "keyboard".
    */
+  /** Dragging a sticker turns its layer (the middle row turns the whole cube); dragging off the cube still orbits. Default false: every drag orbits. */
+  dragToTurn?: boolean;
   defaultControls?: 'keyboard' | 'buttons';
   /**
    * Show a small orbit icon in the corner of the cube area, hinting that the

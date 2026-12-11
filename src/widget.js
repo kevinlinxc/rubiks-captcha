@@ -95,6 +95,7 @@ export class CubeCaptcha {
       size: 260,
       defaultControls: 'keyboard',
       orbitHint: true,
+      dragToTurn: false,
       inline: false,
       className: '',
       timeLimit: 600,
@@ -212,7 +213,7 @@ export class CubeCaptcha {
     this.helpList.innerHTML = (keys
       ? ['U, D, L, R, F, B turn the face in that spot: F faces you, U is on top', 'Hold Shift to turn it the other way', 'X, Y, Z turn the whole cube']
       : ['Each button turns the face in that spot (F faces you); the top row is clockwise']
-    ).concat('Drag a face to turn it', 'Drag around the cube or use the arrow keys to look around').map((t) => `<li>${t}</li>`).join('');
+    ).concat(this.opts.dragToTurn ? ['Drag a face to turn it', 'Drag around the cube or use the arrow keys to look around'] : ['Drag or use the arrow keys to look around']).map((t) => `<li>${t}</li>`).join('');
     this._painted = null;
     this._requestFrame();
     this.modeBtn.textContent = keys ? 'Use on-screen buttons' : 'Use the keyboard';
@@ -610,7 +611,7 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
 
     let drag = null;
     const onDown = (e) => {
-      const hit = !this._locked && this._pick(e);
+      const hit = this.opts.dragToTurn && !this._locked && this._pick(e);
       drag = { x: e.clientX, y: e.clientY, hit, x0: e.clientX, y0: e.clientY };
       canvas.setPointerCapture(e.pointerId);
       el.focus({ preventScroll: true });

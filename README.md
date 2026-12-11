@@ -1,6 +1,6 @@
 # cube-captcha
 
-A captcha widget that shows a scrambled 3D cube puzzle (a 3x3 twisty cube). It looks like an ordinary "I'm not a robot" checkbox until the user clicks it. Then a cube pops up, and they pass by solving it with the keyboard (the default) or with on-screen face buttons. Controls are view-relative, like speedcubing simulators: F turns whichever face is facing you, U the one on top, and so on, so `R U R' U'` works from any angle. X, Y and Z turn the whole cube, and dragging a sticker turns its layer the way the cursor moves. A small Controls hover lists the keys and has the switch to buttons. The box ticks once the cube is solved. They can orbit the cube freely in any direction to check F2L slots and the bottom layer. Your server picks the scramble and replays the user's moves to verify. 10 kB gzipped, no dependencies.
+A captcha widget that shows a scrambled 3D cube puzzle (a 3x3 twisty cube). It looks like an ordinary "I'm not a robot" checkbox until the user clicks it. Then a cube pops up, and they pass by solving it with the keyboard (the default) or with on-screen face buttons. Controls are view-relative, like speedcubing simulators: F turns whichever face is facing you, U the one on top, and so on, so `R U R' U'` works from any angle. X, Y and Z turn the whole cube, and with `dragToTurn` on, dragging a sticker turns its layer the way the cursor moves. A small Controls hover lists the keys and has the switch to buttons. The box ticks once the cube is solved. They can orbit the cube freely in any direction to check F2L slots and the bottom layer. Your server picks the scramble and replays the user's moves to verify. 10 kB gzipped, no dependencies.
 
 ## Install
 
@@ -83,6 +83,7 @@ The lower-level `createChallenge` and `verifySolution` are exported too, if you'
 | `theme` | `light` | `light` or `dark` |
 | `size` | `260` | Size of the cube area, in CSS px |
 | `defaultControls` | `keyboard` | Which controls show first: `keyboard` (a key guide) or `buttons` (12 face buttons). The user can switch with the button in the footer. Their switch is remembered in that browser and wins over this option. |
+| `dragToTurn` | `false` | Dragging a sticker turns its layer the way the cursor moves, and dragging the middle row turns the whole cube. Dragging off the cube still orbits. When off, every drag orbits. |
 | `orbitHint` | `true` | Show a small orbit icon in the corner of the cube area as a hint that the cube can be rotated. Dragging and the arrow keys orbit the view either way. |
 | `inline` | `false` | Show the cube panel in the page under the box instead of as a floating popup |
 | `className` | | Extra class(es) on both the box and the panel, for your own styling |
