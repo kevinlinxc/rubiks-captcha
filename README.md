@@ -1,6 +1,8 @@
 # cube-captcha
 
-A captcha widget that shows a scrambled 3D cube puzzle (a 3x3 twisty cube). It looks like an ordinary "I'm not a robot" checkbox until the user clicks it. Then a cube pops up, and they pass by solving it with the keyboard (the default) or with on-screen face buttons. Controls are view-relative, like speedcubing simulators: F turns whichever face is facing you, U the one on top, and so on, so `R U R' U'` works from any angle. X, Y and Z turn the whole cube, Cmd/Ctrl+Z undoes a move, and with `dragToTurn` on, dragging a sticker turns its layer the way the cursor moves. A small Controls hover lists the keys and has the switch to buttons. The box ticks once the cube is solved. Dragging orbits the view freely in any direction, so the cube can be flipped over, but it pulls gently toward the nearest level view (bottom face flat, the standard three-quarter angle) and snaps there when you let go. The arrow keys tip the cube a quarter turn from one level view to the next. Your server picks the scramble and replays the user's moves to verify. 12 kB gzipped, no dependencies.
+A Rubik's cube captcha.
+
+Demo: 
 
 ## Install
 
@@ -48,9 +50,9 @@ Put `<div id="captcha"></div>` inside your form. Once the cube is solved, the wi
 ### What the server does for you
 
 - **Unpredictable scrambles.** Each challenge is drawn with Node's crypto RNG and signed (HMAC-SHA256) into a token, so the page can't swap in an easier one.
-- **Real verification.** `verify` replays the submitted moves against the signed scramble. A fake "solved" flag doesn't pass.
+- **Verification.** `verify` replays the submitted moves against the signed scramble. A fake "solved" flag doesn't pass.
 - **One use per solve.** Every challenge has a random id (a nonce). `verify` remembers the ids it has accepted until they expire, so the same solved response can't be submitted twice, for example by a bot that solved one cube and replays it for thousands of sign-ups. This is kept in memory by default.
-- **Expiry.** Tokens last 15 minutes (`ttlSeconds: 900`), longer than the 10 minute widget timer.
+- **Expiry.** Tokens last 15 minutes (`ttlSeconds: 900`).
 
 ### Several servers
 

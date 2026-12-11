@@ -31,12 +31,12 @@ export interface CaptchaOptions {
    * The user can switch; a switch is remembered in this browser and wins over
    * this option next time. Default "keyboard".
    */
-  /** Dragging a sticker turns its layer (the middle row turns the whole cube); dragging off the cube still orbits. Default false: every drag orbits. */
-  dragToTurn?: boolean;
   defaultControls?: 'keyboard' | 'buttons';
+  /** Dragging a sticker turns its layer; dragging the middle row rotates the whole cube. Default false. */
+  dragToTurn?: boolean;
   /**
    * Show a small orbit icon in the corner of the cube area, hinting that the
-   * cube can be rotated. Dragging and the arrow keys always orbit. Default true.
+   * cube can be rotated. Default true.
    */
   orbitHint?: boolean;
   /** Render the cube panel in the page under the box instead of as a floating popup. Default false. */
