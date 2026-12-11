@@ -261,7 +261,7 @@ export class CubeCaptcha {
     this.el.classList.toggle('ccap--keys', mode !== 'buttons');
     const keys = mode !== 'buttons';
     this.helpList.innerHTML = (keys
-      ? ['U, D, L, R, F, B turn the face in that spot: F faces you, U is on top', 'Hold Shift to turn it the other way', 'X, Y, Z turn the whole cube']
+      ? ['U, D, L, R, F, B turn the face in that spot: F faces you, U is on top', 'Hold Shift to turn it the other way', 'X, Y, Z turn the whole cube', `${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl+'}Z undoes a move`]
       : ['Each button turns the face in that spot (F faces you); the top row is clockwise']
     ).concat(this.opts.dragToTurn ? ['Drag a face to turn it', 'Drag around the cube or use the arrow keys to look around'] : ['Drag or use the arrow keys to look around']).map((t) => `<li>${t}</li>`).join('');
     this._painted = null;
@@ -656,6 +656,11 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     // Arrows tip the whole cube a quarter turn, from one level view to the next.
     const q = Math.PI / 2, arrows = { ArrowLeft: ['U', -q], ArrowRight: ['U', q], ArrowUp: ['R', q], ArrowDown: ['R', -q] };
     const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        this.undo();
+        return;
+      }
       if (e.metaKey || e.altKey || e.repeat) return;
       if (e.ctrlKey) return;
       const k = e.key.toUpperCase();
@@ -699,9 +704,14 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
         if (this._viewTask) this._tasks.delete(this._viewTask);
         this._aim = this._viewTask = null;
         drag.raw = this.view;
+        // Horizontal drags spin the cube about its U axis (F slides to R),
+        // vertical ones tip it about R, fixed for the whole drag.
+        const f = this._faces();
+        drag.U = FACES[f.U].normal;
+        drag.R = FACES[f.R].normal;
       }
-      // Free trackball about the screen's own axes, shown through the pull.
-      drag.raw = qnorm(qmul(qmul(drag.raw, qaxis([0, 1, 0], -dx * k)), qaxis([1, 0, 0], -dy * k)));
+      // Shown through the pull toward level. Turning the cube one way = the camera the other.
+      drag.raw = qnorm(qmul(qmul(qaxis(drag.R, -dy * k), qaxis(drag.U, -dx * k)), drag.raw));
       this.view = pulled(drag.raw);
       this._requestFrame();
     };
