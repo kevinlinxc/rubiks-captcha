@@ -190,6 +190,10 @@ export class CubeCaptcha {
       if (!this.opts.inline) {
         this.el.focus({ preventScroll: true });
         for (const [t, ev, fn] of this._docListeners) t.addEventListener(ev, fn, true);
+        if (typeof ResizeObserver === 'function') {
+          this._ro ??= new ResizeObserver(() => this._follow());
+          for (const t of [document.documentElement, document.body, this.root]) this._ro.observe(t);
+        }
       }
       this._requestFrame();
     }, this._reduced?.matches ? 0 : 450);
@@ -199,6 +203,9 @@ export class CubeCaptcha {
     if (!this.el || this.el.hidden) return;
     this.el.hidden = true;
     for (const [t, ev, fn] of this._docListeners) t.removeEventListener(ev, fn, true);
+    this._ro?.disconnect();
+    cancelAnimationFrame(this._followRaf);
+    this._followRaf = 0;
     if (!this.solved) this.check.focus({ preventScroll: true });
   }
 
@@ -310,6 +317,9 @@ export class CubeCaptcha {
       [document, 'keydown', (e) => e.key === 'Escape' && this.close()],
       [window, 'resize', () => this._place()],
       [window, 'scroll', () => this._place()],
+      // Page layout moving under the box (a sidebar sliding, say): follow it
+      // frame by frame until it stops.
+      ...['transitionrun', 'transitionend', 'animationstart', 'animationend'].map((ev) => [document, ev, (e) => !this.el.contains(e.target) && this._follow()]),
     ];
     this.root.appendChild(box);
   }
@@ -336,6 +346,21 @@ export class CubeCaptcha {
     if (top + p.height > innerHeight - m && b.top - m - p.height >= m) top = b.top - m - p.height;
     this.el.style.top = `${Math.max(m, top)}px`;
     this.el.style.left = `${Math.max(m, Math.min(b.left, innerWidth - p.width - m))}px`;
+  }
+
+  // Re-place every frame while the box keeps moving; stop once it has sat
+  // still for a few frames.
+  _follow() {
+    if (this._followRaf || !this.el || this.el.hidden || this.opts.inline) return;
+    let last = '', still = 0;
+    const step = () => {
+      const r = this.box.getBoundingClientRect(), key = `${r.left},${r.top},${r.bottom}`;
+      still = key === last ? still + 1 : 0;
+      last = key;
+      this._place();
+      this._followRaf = still < 10 && !this.el.hidden ? requestAnimationFrame(step) : 0;
+    };
+    step();
   }
 
   _setChecked(on) {
