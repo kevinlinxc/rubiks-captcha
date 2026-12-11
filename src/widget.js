@@ -10,7 +10,7 @@ import {
   isSolved,
   parseMove,
 } from './core.js';
-import { createRenderer, DEFAULT_PALETTE } from './gl.js';
+import { createRenderer, DEFAULT_PALETTE, labelUp } from './gl.js';
 import { injectStyles } from './styles.js';
 
 const FACE_NAMES = { U: 'top', D: 'bottom', L: 'left', R: 'right', F: 'front', B: 'back' };
@@ -512,16 +512,25 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     }
     const cam = { eye: qrot(this.view, [0, 0, CAM_DIST]), up: qrot(this.view, [0, 1, 0]) };
     this.gl.draw(this.cube, cam, this.active?.anim);
-    this._paintButtons();
+    this._paintLabels();
     if (this._tasks.size) this._requestFrame();
   }
 
-  // Face buttons are view-relative too, so their swatches follow the view.
-  _paintButtons() {
-    if (this.controls !== 'buttons') return;
+  // Centre letters and face-button swatches follow the view-relative mapping:
+  // each centre shows the key that turns it, upright for the current view.
+  _paintLabels() {
     const faces = viewFaces(this.view), key = FACE_ORDER.map((f) => faces[f]).join('');
     if (key === this._painted) return;
     this._painted = key;
+    const rel = Object.fromEntries(Object.entries(faces).map(([k, f]) => [f, k]));
+    const N = (k) => FACES[faces[k]].normal;
+    this.gl.setLabels([...'UDRLFB'].map((f) => {
+      const n = FACES[f].normal, up = labelUp(n), right = cross3(up, n);
+      // Upright on screen: towards the top for side faces; for the top face
+      // "up" points away from you, for the bottom face towards you.
+      const k = rel[f], want = k === 'U' ? N('B') : k === 'D' ? N('F') : N('U');
+      return [k, Math.round(Math.atan2(dot3(want, right), dot3(want, up)) / (Math.PI / 2))];
+    }));
     this.el.querySelectorAll('.ccap-face').forEach((d, i) => d.style.setProperty('--face', this.palette[FACES[faces[FACE_ORDER[i]]].color]));
   }
 

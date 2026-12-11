@@ -72,15 +72,25 @@ function boxVerts(out, BODY_RGB) {
   }
 }
 
-function labelAtlas() {
-  const cv = document.createElement('canvas');
+// Slot i is the centre of face LABELS[i]. `labels[i]` = [text, turns]: the
+// letter to show and how many quarter turns (clockwise) to rotate it.
+function labelAtlas(cv, labels = [...LABELS].map((l) => [l, 0])) {
   cv.width = 384; cv.height = 64;
   const g = cv.getContext('2d');
   g.font = 'bold 40px system-ui,-apple-system,Segoe UI,sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  [...LABELS].forEach((l, i) => g.fillText(l, i * 64 + 32, 35));
+  labels.forEach(([l, turns], i) => {
+    g.save();
+    g.translate(i * 64 + 32, 32);
+    g.rotate((turns * Math.PI) / 2);
+    g.fillText(l, 0, 3);
+    g.restore();
+  });
   return cv;
 }
+
+/** The reading direction baked into each centre label (see createRenderer). */
+export const labelUp = (n) => (n[1] ? [0, 0, -n[1]] : [0, 1, 0]);
 
 /**
  * @param canvas HTMLCanvasElement
@@ -96,13 +106,13 @@ export function createRenderer(canvas, cubies, palette = DEFAULT_PALETTE) {
     const start = data.length / 12;
     boxVerts(data, rgb(palette.body));
     for (const s of c.stickers) {
-      const up = s.normal[1] ? [0, 0, -s.normal[1]] : [0, 1, 0];
+      const up = labelUp(s.normal);
       quadVerts(data, s.normal, up, 0.42, 0.482, rgb(palette[s.color]), c.stickers.length === 1 ? LABELS.indexOf(s.face) : -1);
     }
     ranges.push([start, data.length / 12 - start]);
   }
   const verts = new Float32Array(data);
-  const atlas = labelAtlas();
+  const atlas = labelAtlas(document.createElement('canvas'));
 
   let prog, U;
   const init = () => {
@@ -160,6 +170,11 @@ export function createRenderer(canvas, cubies, palette = DEFAULT_PALETTE) {
         gl.uniformMatrix4fv(U.M, false, m);
         gl.drawArrays(gl.TRIANGLES, ...ranges[c.id]);
       }
+    },
+    /** Redraw the centre letters: labels[i] = [text, quarterTurns] for face 'UDRLFB'[i]. */
+    setLabels(labels) {
+      labelAtlas(atlas, labels);
+      if (!r.lost) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
     },
     dispose() {
       canvas.removeEventListener('webglcontextlost', onLost);
