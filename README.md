@@ -1,6 +1,6 @@
 # cube-captcha
 
-A captcha widget that shows a scrambled 3D cube puzzle (a 3x3 twisty cube). It looks like an ordinary "I'm not a robot" checkbox until the user clicks it. Then a cube pops up, and they pass by solving it with the keyboard (the default) or with on-screen face buttons. A small Controls hover lists the keys and has the switch to buttons. The box ticks once the cube is solved. They can orbit the cube freely in any direction to check F2L slots and the bottom layer. Your server picks the scramble and replays the user's moves to verify. 10 kB gzipped, no dependencies.
+A captcha widget that shows a scrambled 3D cube puzzle (a 3x3 twisty cube). It looks like an ordinary "I'm not a robot" checkbox until the user clicks it. Then a cube pops up, and they pass by solving it with the keyboard (the default) or with on-screen face buttons. Controls are view-relative, like speedcubing simulators: F turns whichever face is facing you, U the one on top, and so on, so `R U R' U'` works from any angle. X, Y and Z turn the whole cube, and dragging a sticker turns its layer the way the cursor moves. A small Controls hover lists the keys and has the switch to buttons. The box ticks once the cube is solved. They can orbit the cube freely in any direction to check F2L slots and the bottom layer. Your server picks the scramble and replays the user's moves to verify. 10 kB gzipped, no dependencies.
 
 ## Install
 
@@ -93,7 +93,7 @@ The lower-level `createChallenge` and `verifySolution` are exported too, if you'
 | `onSuccess(res)` | | `res = { token, scramble, moves }` |
 | `onMove(info)` | | `info = { move, moves, solved }` |
 
-Instance methods: `open()`, `close()`, `turn(move)`, `undo()`, `reset()`, `setChallenge({ scramble, token })` (also resets the clock), `setControls(mode, remember?)`, `getResponse()`, `destroy()`, and the `timeLeft` getter (seconds, or `null` before the clock starts). The widget has no Undo or Reset buttons, but `undo()` and `reset()` stay available to code.
+Instance methods: `open()`, `close()`, `turn(move)` (fixed faces, as the server sees them), `turnRelative(move)` (the face in that spot on screen now), `rotate('x' | "y'" | ...)`, `undo()`, `reset()`, `setChallenge({ scramble, token })` (also resets the clock), `setControls(mode, remember?)`, `getResponse()`, `destroy()`, and the `timeLeft` getter (seconds, or `null` before the clock starts). The widget has no Undo or Reset buttons, but `undo()` and `reset()` stay available to code.
 
 TypeScript types ship with the package for `cube-captcha`, `cube-captcha/core` and `cube-captcha/server`. `Move` is a literal union, so `turn('X')` is a type error.
 

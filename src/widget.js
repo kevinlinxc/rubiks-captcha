@@ -45,6 +45,28 @@ const slerp = (a, b, t) => {
   const th = Math.acos(d), s = Math.sin(th);
   return a.map((x, i) => (x * Math.sin((1 - t) * th) + b[i] * Math.sin(t * th)) / s);
 };
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const faceOf = (n) => Object.keys(FACES).find((f) => dot3(FACES[f].normal, n) > 0.5);
+const OPP = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'B', B: 'F' };
+
+// View-relative controls: which cube face sits in each screen spot (U = top
+// of the screen, F = facing you, R = right) for camera orientation `view`.
+// The stronger of front/up is snapped first, so the result is always a real
+// cube orientation and never maps two keys to one face.
+export function viewFaces(view) {
+  const toward = qrot(view, [0, 0, 1]), up = qrot(view, [0, 1, 0]);
+  const best = (dir, skip) => Object.keys(FACES)
+    .filter((f) => !skip || Math.abs(dot3(FACES[f].normal, FACES[skip].normal)) < 0.5)
+    .reduce((a, f) => (dot3(FACES[f].normal, dir) > dot3(FACES[a].normal, dir) ? f : a));
+  const fFirst = Math.max(...toward.map(Math.abs)) >= Math.max(...up.map(Math.abs));
+  let F, U;
+  if (fFirst) (F = best(toward)), (U = best(up, F));
+  else (U = best(up)), (F = best(toward, U));
+  const R = faceOf(cross3(FACES[U].normal, FACES[F].normal));
+  return { U, F, R, D: OPP[U], B: OPP[F], L: OPP[R] };
+}
+
 const HOME = qmul(qaxis([0, 1, 0], Math.PI / 5), qaxis([1, 0, 0], -Math.PI / 6));
 
 function savedMode() {
@@ -156,6 +178,25 @@ export class CubeCaptcha {
     this._pump();
   }
 
+  /** Turn by view-relative notation: `R` turns whichever face is on the right of the screen now. */
+  turnRelative(move) {
+    parseMove(move);
+    this.turn(this._faces()[move[0]] + move.slice(1));
+  }
+
+  /** Whole-cube rotation x, y or z (add ' for the other way). Moves the view only. */
+  rotate(r) {
+    const k = { x: 'R', y: 'U', z: 'F' }[r?.[0]];
+    if (!k) throw new Error(`Invalid rotation: ${JSON.stringify(r)}`);
+    if (!this.el || this._locked) return;
+    // Turning the cube like R is the same as moving the camera the other way about R.
+    this._moveView(FACES[this._faces()[k]].normal, (r[1] ? -1 : 1) * Math.PI / 2, true);
+  }
+
+  _faces() {
+    return viewFaces(this._aim || this.view);
+  }
+
   undo() {
     if (this._locked) return;
     this.queue.push(null);
@@ -169,9 +210,11 @@ export class CubeCaptcha {
     this.el.classList.toggle('ccap--keys', mode !== 'buttons');
     const keys = mode !== 'buttons';
     this.helpList.innerHTML = (keys
-      ? ['Type U, D, L, R, F or B to turn that face clockwise', 'Hold Shift to turn it the other way']
-      : ['Each button turns its face; the top row is clockwise']
-    ).concat('Drag or use the arrow keys to look around').map((t) => `<li>${t}</li>`).join('');
+      ? ['U, D, L, R, F, B turn the face in that spot: F faces you, U is on top', 'Hold Shift to turn it the other way', 'X, Y, Z turn the whole cube']
+      : ['Each button turns the face in that spot (F faces you); the top row is clockwise']
+    ).concat('Drag a face to turn it', 'Drag around the cube or use the arrow keys to look around').map((t) => `<li>${t}</li>`).join('');
+    this._painted = null;
+    this._requestFrame();
     this.modeBtn.textContent = keys ? 'Use on-screen buttons' : 'Use the keyboard';
     if (remember) {
       try {
@@ -434,10 +477,15 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     (this.opts.inline ? this.root : document.body).appendChild(el);
   }
 
-  _moveView(axis, angle) {
-    const from = this.view;
-    const to = qnorm(qmul(from, qaxis(axis, angle)));
-    this._animate(this._reduced?.matches ? 0 : VIEW_MS, (t) => (this.view = slerp(from, to, ease(t))));
+  // Rotate the view about a camera axis, or a world axis when `world` is set.
+  // Steps chain off the last target, so quick presses still land square.
+  _moveView(axis, angle, world = false) {
+    const from = this.view, base = this._aim || from, r = qaxis(axis, angle);
+    const to = (this._aim = qnorm(world ? qmul(r, base) : qmul(base, r)));
+    if (this._viewTask) this._tasks.delete(this._viewTask);
+    this._viewTask = this._animate(this._reduced?.matches ? 0 : VIEW_MS, (t) => (this.view = slerp(from, to, ease(t))), () => {
+      this._aim = this._viewTask = null;
+    });
   }
 
   _animate(ms, step, done) {
@@ -463,7 +511,64 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     }
     const cam = { eye: qrot(this.view, [0, 0, CAM_DIST]), up: qrot(this.view, [0, 1, 0]) };
     this.gl.draw(this.cube, cam, this.active?.anim);
+    this._paintButtons();
     if (this._tasks.size) this._requestFrame();
+  }
+
+  // Face buttons are view-relative too, so their swatches follow the view.
+  _paintButtons() {
+    if (this.controls !== 'buttons') return;
+    const faces = viewFaces(this.view), key = FACE_ORDER.map((f) => faces[f]).join('');
+    if (key === this._painted) return;
+    this._painted = key;
+    this.el.querySelectorAll('.ccap-face').forEach((d, i) => d.style.setProperty('--face', this.palette[FACES[faces[FACE_ORDER[i]]].color]));
+  }
+
+  // Which sticker face is under the pointer: { n, p } in cube space, or null.
+  _pick(e) {
+    const r = this.canvas.getBoundingClientRect();
+    const nx = ((e.clientX - r.left) / r.width) * 2 - 1, ny = 1 - ((e.clientY - r.top) / r.height) * 2;
+    const t = Math.tan(0.28), X = qrot(this.view, [1, 0, 0]), Y = qrot(this.view, [0, 1, 0]), Z = qrot(this.view, [0, 0, 1]);
+    const o = Z.map((z) => z * CAM_DIST), d = [0, 1, 2].map((i) => -Z[i] + X[i] * nx * t + Y[i] * ny * t);
+    let near = -Infinity, far = Infinity, axis = -1;
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(d[i]) < 1e-9) {
+        if (Math.abs(o[i]) > 1.5) return null;
+        continue;
+      }
+      let a = (-1.5 - o[i]) / d[i], b = (1.5 - o[i]) / d[i];
+      if (a > b) [a, b] = [b, a];
+      if (a > near) (near = a), (axis = i);
+      far = Math.min(far, b);
+    }
+    if (near > far || near < 0 || axis < 0) return null;
+    const p = o.map((x, i) => x + d[i] * near), n = [0, 0, 0];
+    n[axis] = Math.sign(p[axis]);
+    return { n, p, X, Y };
+  }
+
+  // A drag on a sticker: turn the layer that moves along with the cursor.
+  // A drag on the middle row turns the whole cube instead (there are no slice moves).
+  _dragTurn({ n, p, X, Y }, dx, dy) {
+    const s = [dx, -dy];
+    let bestT = null, bestDot = 0;
+    for (const t of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+      if (dot3(t, n)) continue;
+      const v = [dot3(t, X), dot3(t, Y)], len = Math.hypot(...v) || 1;
+      const k = (v[0] * s[0] + v[1] * s[1]) / len;
+      if (Math.abs(k) > Math.abs(bestDot)) (bestDot = k), (bestT = t);
+    }
+    if (!bestT) return;
+    const a = cross3(n, bestT), dir = Math.sign(bestDot), v = dot3(p, a), layer = v > 0.5 ? 1 : v < -0.5 ? -1 : 0;
+    if (!layer) {
+      // Whole cube about a, the way the drag points: the camera goes the other way.
+      this._moveView(a, -dir * Math.PI / 2, true);
+      return;
+    }
+    // Rotating +dir about a moves the grabbed sticker along dir*t. In move terms,
+    // a turn of face N = layer*a has sign dir*layer (sign -1 = clockwise).
+    const face = faceOf(a.map((x) => x * layer));
+    this.turn(dir * layer < 0 ? face : `${face}'`);
   }
 
   _bindEvents() {
@@ -475,7 +580,7 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
       const { move, action } = b.dataset;
-      if (move) this.turn(move);
+      if (move) this.turnRelative(move);
       else if (action === 'retry') {
         if (this.opts.challengeUrl) this._fetchChallenge();
         else this._retry();
@@ -493,7 +598,10 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
       const k = e.key.toUpperCase();
       if (FACES[k]) {
         e.preventDefault();
-        this.turn(e.shiftKey ? `${k}'` : k);
+        this.turnRelative(e.shiftKey ? `${k}'` : k);
+      } else if (k.length === 1 && 'XYZ'.includes(k)) {
+        e.preventDefault();
+        this.rotate(e.shiftKey ? `${k.toLowerCase()}'` : k.toLowerCase());
       } else if (arrows[e.key]) {
         e.preventDefault();
         this._moveView(...arrows[e.key]);
@@ -502,12 +610,22 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
 
     let drag = null;
     const onDown = (e) => {
-      drag = { x: e.clientX, y: e.clientY };
+      const hit = !this._locked && this._pick(e);
+      drag = { x: e.clientX, y: e.clientY, hit, x0: e.clientX, y0: e.clientY };
       canvas.setPointerCapture(e.pointerId);
       el.focus({ preventScroll: true });
     };
     const onMove = (e) => {
       if (!drag) return;
+      if (drag.hit) {
+        const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+        if (Math.hypot(dx, dy) < 10) return;
+        if (!this._locked) this._dragTurn(drag.hit, dx, dy);
+        drag = null;
+        return;
+      }
+      if (this._viewTask) this._tasks.delete(this._viewTask);
+      this._aim = this._viewTask = null;
       const k = Math.PI / this.opts.size, dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       drag = { x: e.clientX, y: e.clientY };
       this.view = qnorm(qmul(qmul(this.view, qaxis(Y, -dx * k)), qaxis(X, -dy * k)));

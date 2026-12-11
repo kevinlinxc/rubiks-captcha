@@ -61,7 +61,12 @@ export declare class CubeCaptcha {
   /** Pop the cube up, as clicking the "I'm not a robot" box does. */
   open(): void;
   close(): void;
+  /** Turn a fixed face (U is always the white-centre face), as the server records it. */
   turn(move: Move): void;
+  /** Turn by view-relative notation: R turns whichever face is on the right of the screen now. */
+  turnRelative(move: Move): void;
+  /** Whole-cube rotation like a speedcuber's x, y, z. Moves the view only, not a recorded move. */
+  rotate(rotation: 'x' | "x'" | 'y' | "y'" | 'z' | "z'"): void;
   undo(): void;
   /** Back to the scrambled start position. */
   reset(): void;
