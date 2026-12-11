@@ -9,6 +9,7 @@ import {
   invertMove,
   isSolved,
   parseMove,
+  worldNormal,
 } from './core.js';
 import { createRenderer, DEFAULT_PALETTE, labelUp } from './gl.js';
 import { injectStyles } from './styles.js';
@@ -608,13 +609,20 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
   // Centre letters and face-button swatches follow the view-relative mapping:
   // each centre shows the key that turns it, upright for the current view.
   _paintLabels() {
-    const faces = viewFaces(this.view), key = FACE_ORDER.map((f) => faces[f]).join('');
+    // Face turns spin the centre pieces in place, which spins their letters
+    // too, so work from where each centre's letter points now.
+    const centres = Object.fromEntries(this.cube.cubies.filter((c) => c.stickers.length === 1).map((c) => {
+      const n = c.stickers[0].normal, up = labelUp(n);
+      return [c.stickers[0].face, { up: worldNormal(c, up), right: worldNormal(c, cross3(up, n)) }];
+    }));
+    const faces = viewFaces(this.view);
+    const key = FACE_ORDER.map((f) => faces[f]).join('') + Object.values(centres).map((c) => c.up).join();
     if (key === this._painted) return;
     this._painted = key;
     const rel = Object.fromEntries(Object.entries(faces).map(([k, f]) => [f, k]));
     const N = (k) => FACES[faces[k]].normal;
     this.gl.setLabels([...'UDRLFB'].map((f) => {
-      const n = FACES[f].normal, up = labelUp(n), right = cross3(up, n);
+      const { up, right } = centres[f];
       // Upright on screen: towards the top for side faces; for the top face
       // "up" points away from you, for the bottom face towards you.
       const k = rel[f], want = k === 'U' ? N('B') : k === 'D' ? N('F') : N('U');

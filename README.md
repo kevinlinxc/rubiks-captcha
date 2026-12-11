@@ -1,6 +1,6 @@
 # cube-captcha
 
-A Rubik's cube captcha.
+A Rubik's cube captcha. Not really a good classifier of human/robot, but funny
 
 Demo: https://kevinlinxc.github.io/rubiks-captcha/
 
