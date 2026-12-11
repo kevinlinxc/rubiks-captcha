@@ -1,6 +1,8 @@
 # cube-captcha
 
-A Rubik's cube captcha. Not really a good classifier of human/robot, but funny
+A Rubik's cube captcha. Not really a good classifier of human/robot, but kinda funny at least?
+
+<img src="https://raw.githubusercontent.com/kevinlinxc/rubiks-captcha/main/preview.png" alt="The cube captcha open on a sign-up form" width="420">
 
 Demo: https://kevinlinxc.github.io/rubiks-captcha/
 
