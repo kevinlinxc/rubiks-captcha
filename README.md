@@ -82,7 +82,6 @@ The lower-level `createChallenge` and `verifySolution` are exported too, if you'
 | `inputName` | `cube-captcha-response` | Name of the hidden field |
 | `theme` | `light` | `light` or `dark` |
 | `size` | `260` | Size of the cube area, in CSS px |
-| `keyboard` | `true` | While the widget has focus: U/D/L/R/F/B turn faces, Shift turns them the other way, and the arrow keys orbit the view |
 | `defaultControls` | `keyboard` | Which controls show first: `keyboard` (a key guide) or `buttons` (12 face buttons). The user can switch with the button in the footer. Their switch is remembered in that browser and wins over this option. |
 | `orbitHint` | `true` | Show a small orbit icon in the corner of the cube area as a hint that the cube can be rotated. Dragging and the arrow keys orbit the view either way. |
 | `inline` | `false` | Show the cube panel in the page under the box instead of as a floating popup |

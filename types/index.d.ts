@@ -26,8 +26,6 @@ export interface CaptchaOptions {
   theme?: 'light' | 'dark';
   /** Size of the cube area in CSS px. Default 260. */
   size?: number;
-  /** Accept U/D/L/R/F/B (Shift for prime) and the arrow keys while focused. Default true. */
-  keyboard?: boolean;
   /**
    * Which controls to show first: a keyboard guide, or on-screen face buttons.
    * The user can switch; a switch is remembered in this browser and wins over

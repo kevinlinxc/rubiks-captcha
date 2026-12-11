@@ -71,7 +71,6 @@ export class CubeCaptcha {
       inputName: 'cube-captcha-response',
       theme: 'light',
       size: 260,
-      keyboard: true,
       defaultControls: 'keyboard',
       orbitHint: true,
       inline: false,
@@ -296,17 +295,16 @@ export class CubeCaptcha {
       this._reduced?.matches ? 0 : SCRAMBLE_MS,
       (t) => {
         if (!this._scrambling) return;
-        // Turns run back to back at a steady speed inside one ease-in-out
-        // over the whole scramble, so it speeds up and settles instead of
-        // stopping between every turn.
+        // Turns run back to back inside one ease-in-out over the whole
+        // scramble, and each turn eases in and out on its own too.
         const p = n * (0.5 - Math.cos(Math.PI * t) / 2);
         while (applied < Math.min(n, Math.floor(p))) applyMove(this.cube, moves[applied++]);
         if (applied < n) {
           const move = moves[applied], { normal, sign } = parseMove(move);
-          Object.assign(anim, { normal, angle: (sign * Math.PI * (p - applied)) / 2, test: (c) => inLayer(c, move) });
+          Object.assign(anim, { normal, angle: (sign * Math.PI * ease(p - applied)) / 2, test: (c) => inLayer(c, move) });
         }
         // A gentle sway of the whole cube that ends back on the resting view.
-        const yaw = 0.5 * Math.sin(Math.PI * t), pitch = 0.18 * Math.sin(2 * Math.PI * t);
+        const e = ease(t), yaw = 0.5 * Math.sin(Math.PI * e), pitch = 0.18 * Math.sin(2 * Math.PI * e);
         this.view = qnorm(qmul(qmul(base, qaxis([0, 1, 0], yaw)), qaxis([1, 0, 0], pitch)));
       },
       () => this._scrambling && finish(),
@@ -490,7 +488,7 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
 
     const arrows = { ArrowLeft: views.left, ArrowRight: views.right, ArrowUp: views.up, ArrowDown: views.down };
     const onKey = (e) => {
-      if (!this.opts.keyboard || e.metaKey || e.altKey || e.repeat) return;
+      if (e.metaKey || e.altKey || e.repeat) return;
       if (e.ctrlKey) return;
       const k = e.key.toUpperCase();
       if (FACES[k]) {
