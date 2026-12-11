@@ -71,6 +71,8 @@ export declare class CubeCaptcha {
   rotate(rotation: 'x' | "x'" | 'y' | "y'" | 'z' | "z'"): void;
   /** Snap to the standard view with the bottom face level, keeping which face is in front (Space). */
   align(): void;
+  /** Flip the cube upside down, over the top (1) or the bottom (-1). Moves the view only. */
+  flip(dir?: 1 | -1): void;
   undo(): void;
   /** Back to the scrambled start position. */
   reset(): void;

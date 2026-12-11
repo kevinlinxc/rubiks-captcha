@@ -92,6 +92,7 @@ function qfromBasis(x, y, z) {
 // (pitch, kept short of straight over or under) so it never rolls.
 const HOME_YAW = Math.PI / 5, HOME_PITCH = -Math.PI / 6, MAX_PITCH = (80 * Math.PI) / 180;
 const camView = ({ base, yaw, pitch }) => qnorm(qmul(qmul(base, qaxis([0, 1, 0], yaw)), qaxis([1, 0, 0], pitch)));
+const FLIP_PUSH = 0.55, FLIP_MS = 420;
 const clampPitch = (p) => Math.max(-MAX_PITCH, Math.min(MAX_PITCH, p));
 
 function savedMode() {
@@ -246,7 +247,7 @@ export class CubeCaptcha {
     this.helpList.innerHTML = (keys
       ? ['U, D, L, R, F, B turn the face in that spot: F faces you, U is on top', 'Hold Shift to turn it the other way', 'X, Y, Z turn the whole cube', 'Space straightens the view']
       : ['Each button turns the face in that spot (F faces you); the top row is clockwise']
-    ).concat(this.opts.dragToTurn ? ['Drag a face to turn it', 'Drag around the cube or use the arrow keys to look around'] : ['Drag or use the arrow keys to look around']).map((t) => `<li>${t}</li>`).join('');
+    ).concat(this.opts.dragToTurn ? ['Drag a face to turn it', 'Drag around the cube or use the arrow keys to look around'] : ['Drag or use the arrow keys to look around'], 'Keep going past the top or bottom to flip the cube over').map((t) => `<li>${t}</li>`).join('');
     this._painted = null;
     this._requestFrame();
     this.modeBtn.textContent = keys ? 'Use on-screen buttons' : 'Use the keyboard';
@@ -517,6 +518,33 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     this._setCam({ ...this.cam, base: qnorm(qmul(qaxis(axis, angle), this.cam.base)) });
   }
 
+  /**
+   * Flip the cube over by carrying the view on over the top (dir 1) or under
+   * the bottom (dir -1) until it comes down the other side at the mirrored
+   * tilt. The cube ends upside down, and the turntable keeps working from there.
+   */
+  flip(dir = 1) {
+    if (!this.el || this._scrambling || this._flipping) return;
+    const { base, yaw, pitch } = this.cam, from = this.view;
+    // Going over the pole = base * Y(yaw) * X(pi) * X(-pitch). Rewrite the
+    // half turn about the tilted horizontal h as one about the base's own x
+    // axis plus a spin, so the new base is still square to the cube.
+    const h = [Math.cos(yaw), 0, -Math.sin(yaw)];
+    const spin = qmul(qaxis([1, 0, 0], Math.PI), qaxis(h, Math.PI));
+    const cam = { base: qnorm(qmul(base, qaxis([1, 0, 0], Math.PI))), yaw: yaw + 2 * Math.atan2(spin[1], spin[3]), pitch: -pitch };
+    const sweep = dir < 0 ? -Math.PI - 2 * pitch : Math.PI - 2 * pitch;
+    this.cam = cam;
+    this._push = 0;
+    if (this._viewTask) this._tasks.delete(this._viewTask);
+    this._flipping = true;
+    const ms = this._reduced?.matches ? 0 : FLIP_MS * Math.min(1, Math.abs(sweep) / Math.PI + 0.35);
+    this._viewTask = this._animate(ms, (t) => (this.view = qnorm(qmul(from, qaxis([1, 0, 0], sweep * ease(t))))), () => {
+      this.view = camView(cam);
+      this._viewTask = null;
+      this._flipping = false;
+    });
+  }
+
   // Animate to a new camera. `this.cam` is the target straight away, so quick
   // presses chain off it and still land square.
   _setCam(cam) {
@@ -528,9 +556,21 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     });
   }
 
+  // Tilting past the limit flips the cube over instead: a keypress at the
+  // limit does it at once, a drag once it has pushed on another ~45 px.
   _orbit(dyaw, dpitch, animate) {
-    const cam = { ...this.cam, yaw: this.cam.yaw + dyaw, pitch: clampPitch(this.cam.pitch + dpitch) };
+    const want = this.cam.pitch + dpitch, pitch = clampPitch(want);
+    if (animate && want !== pitch && Math.abs(this.cam.pitch) === MAX_PITCH) return this.flip(Math.sign(dpitch));
+    if (!animate) {
+      this._push = want === pitch ? 0 : (this._push || 0) + (want - pitch);
+      if (Math.abs(this._push) > FLIP_PUSH) {
+        this._push = 0;
+        return this.flip(Math.sign(dpitch));
+      }
+    }
+    const cam = { ...this.cam, yaw: this.cam.yaw + dyaw, pitch };
     if (animate) return this._setCam(cam);
+    if (this._flipping) return;
     if (this._viewTask) this._tasks.delete(this._viewTask);
     this._viewTask = null;
     this.cam = cam;
@@ -693,7 +733,7 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
       drag.y = e.clientY;
       this._orbit(-dx * k, -dy * k);
     };
-    const onUp = () => (drag = null);
+    const onUp = () => ((drag = null), (this._push = 0));
 
     const listeners = [
       [el, 'click', onClick],
