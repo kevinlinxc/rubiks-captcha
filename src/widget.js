@@ -87,7 +87,12 @@ function qfromBasis(x, y, z) {
   return qnorm(q);
 }
 
-const HOME = qmul(qaxis([0, 1, 0], Math.PI / 5), qaxis([1, 0, 0], -Math.PI / 6));
+// The camera is a turntable: `base` is a cube orientation (changed by x/y/z
+// and Space), and the view swings round its up axis (yaw, free) and tilts
+// (pitch, kept short of straight over or under) so it never rolls.
+const HOME_YAW = Math.PI / 5, HOME_PITCH = -Math.PI / 6, MAX_PITCH = (80 * Math.PI) / 180;
+const camView = ({ base, yaw, pitch }) => qnorm(qmul(qmul(base, qaxis([0, 1, 0], yaw)), qaxis([1, 0, 0], pitch)));
+const clampPitch = (p) => Math.max(-MAX_PITCH, Math.min(MAX_PITCH, p));
 
 function savedMode() {
   try {
@@ -126,7 +131,8 @@ export class CubeCaptcha {
     // The user's own switch (saved per browser) wins over the default.
     this.controls = savedMode() ?? (this.opts.defaultControls === 'buttons' ? 'buttons' : 'keyboard');
     this.root = root;
-    this.view = HOME;
+    this.cam = { base: [0, 0, 0, 1], yaw: HOME_YAW, pitch: HOME_PITCH };
+    this.view = camView(this.cam);
     this._tasks = new Set();
     this._raf = 0;
     this._reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)');
@@ -211,18 +217,18 @@ export class CubeCaptcha {
     if (!k) throw new Error(`Invalid rotation: ${JSON.stringify(r)}`);
     if (!this.el || this._locked) return;
     // Turning the cube like R is the same as moving the camera the other way about R.
-    this._moveView(FACES[this._faces()[k]].normal, (r[1] ? -1 : 1) * Math.PI / 2, true);
+    this._turnCube(FACES[this._faces()[k]].normal, (r[1] ? -1 : 1) * Math.PI / 2);
   }
 
   /** Snap back to the standard view (bottom face level), keeping which face is where. */
   align() {
     if (!this.el || this._scrambling) return;
     const f = this._faces(), N = (k) => FACES[f[k]].normal;
-    this._setView(qmul(qfromBasis(N('R'), N('U'), N('F')), HOME));
+    this._setCam({ base: qfromBasis(N('R'), N('U'), N('F')), yaw: HOME_YAW, pitch: HOME_PITCH });
   }
 
   _faces() {
-    return viewFaces(this._aim || this.view);
+    return viewFaces(camView(this.cam));
   }
 
   undo() {
@@ -505,20 +511,31 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     (this.opts.inline ? this.root : document.body).appendChild(el);
   }
 
-  // Rotate the view about a camera axis, or a world axis when `world` is set.
-  // Steps chain off the last target, so quick presses still land square.
-  _moveView(axis, angle, world = false) {
-    const base = this._aim || this.view, r = qaxis(axis, angle);
-    this._setView(qnorm(world ? qmul(r, base) : qmul(base, r)));
+  // Turning the whole cube by `angle` about a world axis is the same as
+  // swinging the camera base the other way: cube by -angle, camera by +angle.
+  _turnCube(axis, angle) {
+    this._setCam({ ...this.cam, base: qnorm(qmul(qaxis(axis, angle), this.cam.base)) });
   }
 
-  _setView(to) {
-    const from = this.view;
-    this._aim = to;
+  // Animate to a new camera. `this.cam` is the target straight away, so quick
+  // presses chain off it and still land square.
+  _setCam(cam) {
+    const from = this.view, to = camView(cam);
+    this.cam = cam;
     if (this._viewTask) this._tasks.delete(this._viewTask);
     this._viewTask = this._animate(this._reduced?.matches ? 0 : VIEW_MS, (t) => (this.view = slerp(from, to, ease(t))), () => {
-      this._aim = this._viewTask = null;
+      this._viewTask = null;
     });
+  }
+
+  _orbit(dyaw, dpitch, animate) {
+    const cam = { ...this.cam, yaw: this.cam.yaw + dyaw, pitch: clampPitch(this.cam.pitch + dpitch) };
+    if (animate) return this._setCam(cam);
+    if (this._viewTask) this._tasks.delete(this._viewTask);
+    this._viewTask = null;
+    this.cam = cam;
+    this.view = camView(cam);
+    this._requestFrame();
   }
 
   _animate(ms, step, done) {
@@ -604,7 +621,7 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     const a = cross3(n, bestT), dir = Math.sign(bestDot), v = dot3(p, a), layer = v > 0.5 ? 1 : v < -0.5 ? -1 : 0;
     if (!layer) {
       // Whole cube about a, the way the drag points: the camera goes the other way.
-      this._moveView(a, -dir * Math.PI / 2, true);
+      this._turnCube(a, -dir * Math.PI / 2);
       return;
     }
     // Rotating +dir about a moves the grabbed sticker along dir*t. In move terms,
@@ -615,8 +632,6 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
 
   _bindEvents() {
     const { el, canvas } = this;
-    const q = Math.PI / 2, X = [1, 0, 0], Y = [0, 1, 0];
-    const views = { left: [Y, -q], right: [Y, q], up: [X, q], down: [X, -q] };
 
     const onClick = (e) => {
       const b = e.target.closest('button');
@@ -633,7 +648,7 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
       }
     };
 
-    const arrows = { ArrowLeft: views.left, ArrowRight: views.right, ArrowUp: views.up, ArrowDown: views.down };
+    const q = Math.PI / 2, arrows = { ArrowLeft: [-q, 0], ArrowRight: [q, 0], ArrowUp: [0, q / 2], ArrowDown: [0, -q / 2] };
     const onKey = (e) => {
       if (e.metaKey || e.altKey || e.repeat) return;
       if (e.ctrlKey) return;
@@ -649,7 +664,7 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
         this.rotate(e.shiftKey ? `${k.toLowerCase()}'` : k.toLowerCase());
       } else if (arrows[e.key]) {
         e.preventDefault();
-        this._moveView(...arrows[e.key]);
+        this._orbit(...arrows[e.key], true);
       }
     };
 
@@ -657,11 +672,15 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     const onDown = (e) => {
       const hit = this.opts.dragToTurn && !this._locked && this._pick(e);
       drag = { x: e.clientX, y: e.clientY, hit, x0: e.clientX, y0: e.clientY };
-      canvas.setPointerCapture(e.pointerId);
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {}
       el.focus({ preventScroll: true });
     };
     const onMove = (e) => {
       if (!drag) return;
+      // Released somewhere we never heard about (outside the window, say).
+      if (e.pointerType === 'mouse' && !(e.buttons & 1)) return (drag = null);
       if (drag.hit) {
         const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
         if (Math.hypot(dx, dy) < 10) return;
@@ -669,12 +688,10 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
         drag = null;
         return;
       }
-      if (this._viewTask) this._tasks.delete(this._viewTask);
-      this._aim = this._viewTask = null;
       const k = Math.PI / this.opts.size, dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      drag = { x: e.clientX, y: e.clientY };
-      this.view = qnorm(qmul(qmul(this.view, qaxis(Y, -dx * k)), qaxis(X, -dy * k)));
-      this._requestFrame();
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      this._orbit(-dx * k, -dy * k);
     };
     const onUp = () => (drag = null);
 
@@ -685,6 +702,9 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
       [canvas, 'pointermove', onMove],
       [canvas, 'pointerup', onUp],
       [canvas, 'pointercancel', onUp],
+      [canvas, 'lostpointercapture', onUp],
+      [window, 'pointerup', onUp],
+      [window, 'blur', onUp],
     ];
     for (const [t, ev, fn] of listeners) t.addEventListener(ev, fn);
     this._unbind = () => listeners.forEach(([t, ev, fn]) => t.removeEventListener(ev, fn));
