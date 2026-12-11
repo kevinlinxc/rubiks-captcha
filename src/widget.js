@@ -339,11 +339,21 @@ export class CubeCaptcha {
   }
 
   // Float the panel under the box, or above it when there's no room below.
+  // When neither fits, shrink the cube area to fit the window and keep the
+  // whole panel on screen, even if it has to cover the box.
   _place() {
     if (!this.el || this.el.hidden || this.opts.inline) return;
-    const b = this.box.getBoundingClientRect(), p = this.el.getBoundingClientRect(), m = 8;
+    const m = 8, size = +this.opts.size;
+    let p = this.el.getBoundingClientRect();
+    const cur = parseFloat(this.el.style.getPropertyValue('--ccap-size')) || size;
+    const fit = Math.max(120, Math.min(size, cur + innerHeight - 2 * m - p.height, cur + innerWidth - 2 * m - p.width));
+    if (Math.abs(fit - cur) > 0.5) {
+      this.el.style.setProperty('--ccap-size', `${fit}px`);
+      p = this.el.getBoundingClientRect();
+    }
+    const b = this.box.getBoundingClientRect();
     let top = b.bottom + m;
-    if (top + p.height > innerHeight - m && b.top - m - p.height >= m) top = b.top - m - p.height;
+    if (top + p.height > innerHeight - m) top = b.top - m - p.height >= m ? b.top - m - p.height : innerHeight - m - p.height;
     this.el.style.top = `${Math.max(m, top)}px`;
     this.el.style.left = `${Math.max(m, Math.min(b.left, innerWidth - p.width - m))}px`;
   }
