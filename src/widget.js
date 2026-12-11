@@ -680,7 +680,7 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     let drag = null;
     const onDown = (e) => {
       const hit = this.opts.dragToTurn && !this._locked && this._pick(e);
-      drag = { x: e.clientX, y: e.clientY, hit, x0: e.clientX, y0: e.clientY };
+      drag = { x: e.clientX, y: e.clientY, hit, x0: e.clientX, y0: e.clientY, face: this._pick(e)?.n };
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch {}
@@ -708,10 +708,14 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
         // vertical ones tip it about R, fixed for the whole drag.
         const f = this._faces();
         drag.U = FACES[f.U].normal;
-        drag.R = FACES[f.R].normal;
+        // Vertical drags on the right face roll the cube about F (R slides up
+        // to U, like z'); anywhere else they tip it about R (F goes up, like x).
+        const onRight = drag.face && dot3(drag.face, FACES[f.R].normal) > 0.5;
+        drag.V = onRight ? FACES[f.F].normal : FACES[f.R].normal;
+        drag.vs = onRight ? 1 : -1;
       }
       // Shown through the pull toward level. Turning the cube one way = the camera the other.
-      drag.raw = qnorm(qmul(qmul(qaxis(drag.R, -dy * k), qaxis(drag.U, -dx * k)), drag.raw));
+      drag.raw = qnorm(qmul(qmul(qaxis(drag.V, drag.vs * dy * k), qaxis(drag.U, -dx * k)), drag.raw));
       this.view = pulled(drag.raw);
       this._requestFrame();
     };
