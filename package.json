@@ -4,6 +4,12 @@
   "description": "A tiny dependency-free captcha widget where the user solves a fully scrambled 3D cube puzzle, with server-side verification.",
   "type": "module",
   "license": "MIT",
+  "homepage": "https://kevinlinxc.github.io/rubiks-captcha/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kevinlinxc/rubiks-captcha.git"
+  },
+  "bugs": "https://github.com/kevinlinxc/rubiks-captcha/issues",
   "keywords": [
     "captcha",
     "twisty-puzzle",
