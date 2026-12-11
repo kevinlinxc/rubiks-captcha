@@ -39,7 +39,7 @@
     "dev": "vite demo --host 127.0.0.1 --port 3006 --strictPort",
     "build": "vite build && vite build --mode standalone",
     "build:demo": "vite build demo --base ./ --outDir ../demo-dist --emptyOutDir",
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "example": "npm run build && node examples/server.mjs",
     "prepublishOnly": "npm test && npm run build"
   },
