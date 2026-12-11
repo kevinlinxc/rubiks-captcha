@@ -307,7 +307,6 @@ export class CubeCaptcha {
     this.input.name = this.opts.inputName;
     box.addEventListener('click', () => this.open());
     this._docListeners = [
-      [document, 'pointerdown', (e) => !this.el.contains(e.target) && !box.contains(e.target) && this.close()],
       [document, 'keydown', (e) => e.key === 'Escape' && this.close()],
       [window, 'resize', () => this._place()],
       [window, 'scroll', () => this._place()],
