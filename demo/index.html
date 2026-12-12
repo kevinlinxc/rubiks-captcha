@@ -88,7 +88,9 @@
     body.dark .ts .f { color: #d2a8ff; } body.dark .ts .p { color: #79c0ff; } body.dark .ts .t { color: #ffa657; } body.dark .ts .n { color: #79c0ff; }
   </style>
 </head>
-<body>
+<body class="cfg-hidden">
+  <!-- Options start closed. Reopen them before first paint if they were left open, since changing one reloads the page. -->
+  <script>if (localStorage.getItem('cube-captcha-demo-options') === 'shown') document.body.classList.remove('cfg-hidden');</script>
   <main id="stage">
     <div class="card">
       <form id="signup">
@@ -116,7 +118,7 @@
       </section>
     </div>
   </main>
-  <button type="button" id="cfg-toggle" aria-controls="config" aria-expanded="true">Hide options</button>
+  <button type="button" id="cfg-toggle" aria-controls="config" aria-expanded="false">Options</button>
   <aside id="config">
     <fieldset id="opts">
       <legend>Options</legend>
@@ -266,10 +268,13 @@
       document.body.classList.toggle('cfg-hidden', !show);
       toggle.textContent = show ? 'Hide options' : 'Options';
       toggle.setAttribute('aria-expanded', String(show));
-      localStorage.setItem('cube-captcha-demo-config', show ? 'shown' : 'hidden');
     };
-    toggle.addEventListener('click', () => showConfig(document.body.classList.contains('cfg-hidden')));
-    showConfig(localStorage.getItem('cube-captcha-demo-config') !== 'hidden');
+    toggle.addEventListener('click', () => {
+      const show = document.body.classList.contains('cfg-hidden');
+      showConfig(show);
+      localStorage.setItem('cube-captcha-demo-options', show ? 'shown' : 'hidden');
+    });
+    showConfig(!document.body.classList.contains('cfg-hidden'));
 
     // Confirm password: a custom validity message blocks submit until the two match.
     const { password, confirm } = signup.elements;
