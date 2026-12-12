@@ -18,6 +18,7 @@ import { injectStyles } from './styles.js';
 const FACE_ORDER = ['U', 'F', 'R', 'D', 'B', 'L'];
 const TURN_MS = 170;
 const FAST_TURN_MS = 80;
+const OPEN_MS = 550;
 const VIEW_MS = 260;
 const SCRAMBLE_MS = 2000;
 const CAM_DIST = 11;
@@ -186,6 +187,7 @@ export class CubeCaptcha {
       this._ensurePanel();
       this.el.hidden = false;
       this._place();
+      this._emerge();
       if (this._needsScramble) this._playScramble();
       else if (!this.deadline) this._startTimer();
       if (!this.opts.inline) {
@@ -346,18 +348,36 @@ export class CubeCaptcha {
   _place() {
     if (!this.el || this.el.hidden || this.opts.inline) return;
     const m = 8, size = +this.opts.size;
-    let p = this.el.getBoundingClientRect();
+    // Offset sizes, because client rects shrink with the opening animation.
+    const measure = () => ({ width: this.el.offsetWidth, height: this.el.offsetHeight });
+    let p = measure();
     const cur = parseFloat(this.el.style.getPropertyValue('--ccap-size')) || size;
     const fit = Math.max(120, Math.min(size, cur + innerHeight - 2 * m - p.height, cur + innerWidth - 2 * m - p.width));
     if (Math.abs(fit - cur) > 0.5) {
       this.el.style.setProperty('--ccap-size', `${fit}px`);
-      p = this.el.getBoundingClientRect();
+      p = measure();
     }
     const b = this.box.getBoundingClientRect();
     let top = b.bottom + m;
     if (top + p.height > innerHeight - m) top = b.top - m - p.height >= m ? b.top - m - p.height : innerHeight - m - p.height;
     this.el.style.top = `${Math.max(m, top)}px`;
     this.el.style.left = `${Math.max(m, Math.min(b.left, innerWidth - p.width - m))}px`;
+  }
+
+  // Grow the panel out of the checkbox tile.
+  _emerge() {
+    const { el, check } = this;
+    if (this._reduced?.matches || this.opts.inline || !el.animate) return;
+    const a = check.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+    const dx = a.left + a.width / 2 - (parseFloat(el.style.left) + w / 2), dy = a.top + a.height / 2 - (parseFloat(el.style.top) + h / 2);
+    el.animate(
+      [
+        { transform: `translate(${dx}px,${dy}px) scale(${a.width / w},${a.height / h})`, opacity: 0 },
+        { opacity: 1, offset: 0.15 },
+        { transform: 'none', opacity: 1 },
+      ],
+      { duration: OPEN_MS, easing: 'cubic-bezier(.45,.05,.2,1.08)' },
+    );
   }
 
   // Re-place every frame while the box keeps moving; stop once it has sat
