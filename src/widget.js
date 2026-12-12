@@ -14,7 +14,6 @@ import {
 import { createRenderer, DEFAULT_PALETTE, labelUp } from './gl.js';
 import { injectStyles } from './styles.js';
 
-const FACE_NAMES = { U: 'top', D: 'bottom', L: 'left', R: 'right', F: 'front', B: 'back' };
 const FACE_ORDER = ['U', 'F', 'R', 'D', 'B', 'L'];
 const TURN_MS = 170;
 const FAST_TURN_MS = 80;
@@ -117,9 +116,11 @@ function pulled(raw) {
 function savedMode() {
   try {
     const saved = localStorage.getItem(MODE_KEY);
-    if (saved === 'keyboard' || saved === 'buttons') return saved;
+    if (saved === 'keyboard' || saved === 'touch') return saved;
   } catch {}
 }
+// Phones and tablets: the main pointer is a finger.
+const deviceMode = () => (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard');
 const clock = (ms) => {
   const t = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
@@ -138,9 +139,8 @@ export class CubeCaptcha {
       inputName: 'cube-captcha-response',
       theme: 'light',
       size: 260,
-      defaultControls: 'keyboard',
+      defaultControls: 'auto',
       orbitHint: true,
-      dragToTurn: false,
       inline: false,
       className: '',
       timeLimit: 600,
@@ -149,7 +149,8 @@ export class CubeCaptcha {
     };
     this.palette = { ...DEFAULT_PALETTE, ...(this.opts.theme === 'dark' && { body: '#0b1020' }), ...this.opts.palette };
     // The user's own switch (saved per browser) wins over the default.
-    this.controls = savedMode() ?? (this.opts.defaultControls === 'buttons' ? 'buttons' : 'keyboard');
+    const mode = this.opts.defaultControls;
+    this.controls = savedMode() ?? (mode === 'keyboard' || mode === 'touch' ? mode : deviceMode());
     this.root = root;
     this.view = HOME;
     this._tasks = new Set();
@@ -262,19 +263,19 @@ export class CubeCaptcha {
     this._pump();
   }
 
-  /** "keyboard" or "buttons". `remember` saves it as this browser's preference. */
+  /**
+   * "keyboard": keys turn faces, and a drag anywhere rotates the cube.
+   * "touch": dragging a face turns it, a drag outside the cube rotates it, and
+   * keys do nothing. `remember` saves it as this browser's preference.
+   */
   setControls(mode, remember = false) {
-    this.controls = mode === 'buttons' ? 'buttons' : 'keyboard';
-    this.el.classList.toggle('ccap--buttons', mode === 'buttons');
-    this.el.classList.toggle('ccap--keys', mode !== 'buttons');
-    const keys = mode !== 'buttons';
-    this.helpList.innerHTML = (keys
-      ? ['U, D, L, R, F, B turn the face in that spot: F faces you, U is on top', 'Hold Shift to turn it the other way', 'X, Y, Z turn the whole cube', `${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl+'}Z undoes a move`]
-      : ['Each button turns the face in that spot (F faces you); the top row is clockwise']
-    ).concat(this.opts.dragToTurn ? ['Drag a face to turn it', 'Drag around the cube or use the arrow keys to look around'] : ['Drag or use the arrow keys to look around']).map((t) => `<li>${t}</li>`).join('');
-    this._painted = null;
-    this._requestFrame();
-    this.modeBtn.textContent = keys ? 'Use on-screen buttons' : 'Use the keyboard';
+    const touch = mode === 'touch';
+    this.controls = touch ? 'touch' : 'keyboard';
+    this.helpList.innerHTML = (touch
+      ? ['Drag an outer row or column to turn it', 'Drag outside the cube to rotate it']
+      : ['U, D, L, R, F, B turn the face in that spot: F faces you, U is on top', 'Hold Shift to turn it the other way', 'X, Y, Z turn the whole cube', `${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl+'}Z undoes a move`, 'Drag or use the arrow keys to look around']
+    ).map((t) => `<li>${t}</li>`).join('');
+    this.modeBtn.textContent = touch ? 'Use the keyboard' : 'Use touch';
     if (remember) {
       try {
         localStorage.setItem(MODE_KEY, this.controls);
@@ -534,7 +535,6 @@ export class CubeCaptcha {
     else if (limit > 0) text = clock(limit * 1000);
     if (this.countEl.textContent !== text) this.countEl.textContent = text;
     this.countEl.classList.toggle('ccap-count--low', !this.solved && this.deadline > 0 && left <= 30000);
-    for (const b of this.el.querySelectorAll('.ccap-moves button')) b.disabled = this._locked;
     this._requestFrame();
   }
 
@@ -546,14 +546,12 @@ export class CubeCaptcha {
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', "Cube puzzle verification");
     el.style.setProperty('--ccap-size', `${this.opts.size}px`);
-    const btn = (attr, label, text) => `<button type="button" ${attr} aria-label="${label}">${text}</button>`;
     el.innerHTML = `
 <div class="ccap-title">Solve the cube</div>
 <div class="ccap-stage"><canvas class="ccap-canvas" aria-hidden="true"></canvas>
 ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5l4.5 2.4v5.2L12 15.5l-4.5-2.4V7.9zM7.5 7.9l4.5 2.4 4.5-2.4M12 10.3v5.2M5.2 10.6C2.9 11.5 1.8 12.5 1.8 13.6c0 2.6 4.6 4.6 10.2 4.6s10.2-2 10.2-4.6c0-1.1-1.1-2.1-3-2.9M17.6 18.9l2.6-1.3-1.2-2.6"/></svg>' : ''}
 <div class="ccap-done" aria-hidden="true"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Verified</div>
 <div class="ccap-out"><span>Time's up</span><button type="button" data-action="retry">Try again</button></div></div>
-<div class="ccap-moves">${FACE_ORDER.map((f) => `<div class="ccap-face" style="--face:${this.palette[FACES[f].color]}"><span><i></i>${f}</span>${btn(`data-move="${f}" title="${f} (key ${f})"`, `Turn ${FACE_NAMES[f]} face clockwise`, '&#8635;')}${btn(`data-move="${f}'" title="${f}' (Shift+${f})"`, `Turn ${FACE_NAMES[f]} face counter-clockwise`, '&#8634;')}</div>`).join('')}</div>
 <div class="ccap-foot"><span class="ccap-count" role="timer"></span><span class="ccap-help"><button type="button" class="ccap-link" aria-haspopup="true">Controls</button><span class="ccap-pop" role="tooltip"><ul></ul><button type="button" class="ccap-link" data-action="mode"></button></span></span></div>`;
     this.canvas = el.querySelector('canvas');
     this.countEl = el.querySelector('.ccap-count');
@@ -606,8 +604,8 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     if (this._tasks.size) this._requestFrame();
   }
 
-  // Centre letters and face-button swatches follow the view-relative mapping:
-  // each centre shows the key that turns it, upright for the current view.
+  // Centre letters follow the view-relative mapping: each centre shows the
+  // key that turns it, upright for the current view.
   _paintLabels() {
     // Face turns spin the centre pieces in place, which spins their letters
     // too, so work from where each centre's letter points now.
@@ -628,7 +626,6 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
       const k = rel[f], want = k === 'U' ? N('B') : k === 'D' ? N('F') : N('U');
       return [k, Math.round(Math.atan2(dot3(want, right), dot3(want, up)) / (Math.PI / 2))];
     }));
-    this.el.querySelectorAll('.ccap-face').forEach((d, i) => d.style.setProperty('--face', this.palette[FACES[faces[FACE_ORDER[i]]].color]));
   }
 
   // Which sticker face is under the pointer: { n, p } in cube space, or null.
@@ -655,7 +652,7 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
   }
 
   // A drag on a sticker: turn the layer that moves along with the cursor.
-  // A drag on the middle row turns the whole cube instead (there are no slice moves).
+  // The middle row does nothing: moves are face turns only, with no slices.
   _dragTurn({ n, p, X, Y }, dx, dy) {
     const s = [dx, -dy];
     let bestT = null, bestDot = 0;
@@ -667,11 +664,7 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     }
     if (!bestT) return;
     const a = cross3(n, bestT), dir = Math.sign(bestDot), v = dot3(p, a), layer = v > 0.5 ? 1 : v < -0.5 ? -1 : 0;
-    if (!layer) {
-      // Whole cube about a, the way the drag points: the camera goes the other way.
-      this._turnCube(a, -dir * Math.PI / 2);
-      return;
-    }
+    if (!layer) return;
     // Rotating +dir about a moves the grabbed sticker along dir*t. In move terms,
     // a turn of face N = layer*a has sign dir*layer (sign -1 = clockwise).
     const face = faceOf(a.map((x) => x * layer));
@@ -684,21 +677,21 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     const onClick = (e) => {
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
-      const { move, action } = b.dataset;
-      if (move) this.turnRelative(move);
-      else if (action === 'retry') {
+      const { action } = b.dataset;
+      if (action === 'retry') {
         if (this.opts.challengeUrl) this._fetchChallenge();
         else this._retry();
         el.focus({ preventScroll: true });
       } else if (action === 'mode') {
-        this.setControls(this.controls === 'buttons' ? 'keyboard' : 'buttons', true);
-        if (this.controls === 'keyboard') el.focus({ preventScroll: true });
+        this.setControls(this.controls === 'touch' ? 'keyboard' : 'touch', true);
+        el.focus({ preventScroll: true });
       }
     };
 
     // Arrows tip the whole cube a quarter turn, from one level view to the next.
     const q = Math.PI / 2, arrows = { ArrowLeft: ['U', -q], ArrowRight: ['U', q], ArrowUp: ['R', q], ArrowDown: ['R', -q] };
     const onKey = (e) => {
+      if (this.controls === 'touch') return;
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         this.undo();
@@ -722,17 +715,28 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
 
     let drag = null;
     const onDown = (e) => {
-      const hit = this.opts.dragToTurn && !this._locked && this._pick(e);
-      drag = { x: e.clientX, y: e.clientY, hit, x0: e.clientX, y0: e.clientY, face: this._pick(e)?.n };
+      // One finger at a time: a second must not hijack the drag.
+      if (drag && !e.isPrimary) return;
+      const pick = this._pick(e), touch = this.controls === 'touch', r = canvas.getBoundingClientRect();
+      drag = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        x0: e.clientX,
+        y0: e.clientY,
+        hit: touch && pick, // turns a face; otherwise the drag rotates the cube
+        // Started on the right face, or in touch mode beside it.
+        right: pick ? (f) => dot3(pick.n, f) > 0.5 : () => touch && e.clientX - r.left > r.width * 0.75,
+      };
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch {}
       el.focus({ preventScroll: true });
     };
     const onMove = (e) => {
-      if (!drag) return;
+      if (!drag || e.pointerId !== drag.id) return;
       // Released somewhere we never heard about (outside the window, say).
-      if (e.pointerType === 'mouse' && !(e.buttons & 1)) return (drag = null);
+      if (e.pointerType === 'mouse' && !(e.buttons & 1)) return onUp(e);
       if (drag.hit) {
         const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
         if (Math.hypot(dx, dy) < 10) return;
@@ -751,9 +755,9 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
         // vertical ones tip it about R, fixed for the whole drag.
         const f = this._faces();
         drag.U = FACES[f.U].normal;
-        // Vertical drags on the right face roll the cube about F (R slides up
+        // Vertical drags on the right roll the cube about F (R slides up
         // to U, like z'); anywhere else they tip it about R (F goes up, like x).
-        const onRight = drag.face && dot3(drag.face, FACES[f.R].normal) > 0.5;
+        const onRight = drag.right(FACES[f.R].normal);
         drag.V = onRight ? FACES[f.F].normal : FACES[f.R].normal;
         drag.vs = onRight ? 1 : -1;
       }
@@ -762,7 +766,8 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
       this.view = pulled(drag.raw);
       this._requestFrame();
     };
-    const onUp = () => {
+    const onUp = (e) => {
+      if (drag && e.pointerId !== undefined && e.pointerId !== drag.id) return;
       const orbited = drag?.raw;
       drag = null;
       if (orbited && !this._scrambling) this.align();

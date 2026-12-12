@@ -27,13 +27,13 @@ export interface CaptchaOptions {
   /** Size of the cube area in CSS px. Default 260. */
   size?: number;
   /**
-   * Which controls to show first: a keyboard guide, or on-screen face buttons.
-   * The user can switch; a switch is remembered in this browser and wins over
-   * this option next time. Default "keyboard".
+   * Which controls to start with. 'keyboard': keys turn faces and dragging
+   * anywhere rotates the cube. 'touch': dragging a face turns it, dragging
+   * outside the cube rotates it, and keys do nothing. 'auto' picks touch on
+   * phones and tablets. The user can switch; their choice is remembered in this
+   * browser and wins over this option. Default 'auto'.
    */
-  defaultControls?: 'keyboard' | 'buttons';
-  /** Dragging a sticker turns its layer; dragging the middle row rotates the whole cube. Default false. */
-  dragToTurn?: boolean;
+  defaultControls?: 'auto' | 'keyboard' | 'touch';
   /**
    * Show a small orbit icon in the corner of the cube area, hinting that the
    * cube can be rotated. Default true.
@@ -75,10 +75,10 @@ export declare class CubeCaptcha {
   /** Back to the scrambled start position. */
   reset(): void;
   setChallenge(challenge?: { scramble?: readonly Move[]; token?: string }): void;
-  /** The controls showing now: 'keyboard' or 'buttons'. */
-  readonly controls: 'keyboard' | 'buttons';
+  /** The controls showing now: 'keyboard' or 'touch'. */
+  readonly controls: 'keyboard' | 'touch';
   /** Switch controls; pass remember=true to save it as the user's preference. */
-  setControls(mode: 'keyboard' | 'buttons', remember?: boolean): void;
+  setControls(mode: 'keyboard' | 'touch', remember?: boolean): void;
   getResponse(): CaptchaResponse | null;
   /** Seconds left on the countdown, or null before it starts or when there is no timer. */
   readonly timeLeft: number | null;

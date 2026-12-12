@@ -33,11 +33,6 @@ const CSS = `
 .ccap button:hover:not(:disabled){background:var(--ccap-btn-hover)}
 .ccap button:disabled{opacity:.4;cursor:default}
 .ccap-orbit{position:absolute;right:10px;bottom:10px;color:var(--ccap-muted);opacity:.7;pointer-events:none;transition:opacity .3s}
-.ccap-moves{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
-.ccap-face{display:flex;flex-direction:column;align-items:stretch;gap:3px}
-.ccap-face>span{display:flex;align-items:center;justify-content:center;gap:4px;font-weight:600;font-size:12px}
-.ccap-face>span i{width:9px;height:9px;border-radius:2px;background:var(--face);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
-.ccap-face button{height:30px;font-size:17px;line-height:1;border-bottom:3px solid var(--face)}
 .ccap-foot{display:flex;align-items:center;justify-content:space-between;color:var(--ccap-muted);font-size:12px}
 .ccap-count{white-space:nowrap;font-variant-numeric:tabular-nums}
 .ccap-count--low{color:#e5484d}
@@ -49,7 +44,6 @@ const CSS = `
 .ccap .ccap-out button{padding:6px 14px;font-size:13px}
 .ccap--solved{border-color:var(--ccap-ok)}
 .ccap--solved .ccap-orbit,.ccap--expired .ccap-orbit{opacity:0}
-.ccap--keys .ccap-moves{display:none}
 .ccap-help{position:relative}
 .ccap .ccap-link{background:none;border:0;padding:0;color:var(--ccap-muted);font-size:12px;text-decoration:underline dotted;text-underline-offset:2px}
 .ccap .ccap-link:hover:not(:disabled){background:none;color:var(--ccap-fg)}
