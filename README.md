@@ -93,9 +93,11 @@ const captcha = createCaptcha({
 });
 ```
 
-Other options: `scrambleLength` (default 25), `ttlSeconds` (900) and `maxMoves` (2000).
+Other options: `scrambleLength` (default 25), `ttlSeconds` (900), `maxMoves` (2000) and `checkTiming` (`true`).
 
-`verify` resolves to `{ ok: true, nonce, expiresAt, moveCount }` or `{ ok: false, reason }`. `reason` is one of `missing-token`, `malformed-token`, `bad-signature`, `expired`, `not-solved` or `replayed`.
+`checkTiming` rejects solves made at a steady pace. The widget sends the time of each move, and a solve counts as robotic when at least 80% of the gaps between moves are within 10% (or 15 ms) of the median gap. Solves under 11 moves are never flagged. The times come from the browser, so a bot that randomizes its pace gets through.
+
+`verify` resolves to `{ ok: true, nonce, expiresAt, moveCount }` or `{ ok: false, reason }`. `reason` is one of `missing-token`, `malformed-token`, `bad-signature`, `expired`, `not-solved`, `missing-times`, `robotic` or `replayed`.
 
 The lower-level `createChallenge` and `verifySolution` are also exported.
 
@@ -116,8 +118,10 @@ The lower-level `createChallenge` and `verifySolution` are also exported.
 | `palette` | | Colours as `#rrggbb`: `body`, `white`, `yellow`, `red`, `orange`, `green`, `blue` |
 | `timeLimit` | `600` | Seconds to solve, counted from the first open. `0` disables the timer. When it runs out, the cube locks and offers Try again with the same scramble. |
 | `scrambleAnimation` | `true` | Start solved and animate the scramble over 2 seconds on first open |
+| `checkTiming` | `true` | Flag solves made at a steady pace and offer Try again. Set it to the same value as the server's `checkTiming`. |
 | `onTimeout()` | | Called when time runs out |
-| `onSuccess(res)` | | `res = { token, scramble, moves }` |
+| `onFlagged()` | | Called when `checkTiming` flags a solve |
+| `onSuccess(res)` | | `res = { token, scramble, moves, times }` |
 | `onMove(info)` | | `info = { move, moves, solved }` |
 
 Methods: `open()`, `close()`, `turn(move)`, `turnRelative(move)`, `rotate(r)`, `align()`, `undo()`, `reset()`, `setChallenge({ scramble, token })`, `setControls(mode, remember?)`, `getResponse()`, `destroy()`. The `timeLeft` getter returns the seconds remaining, or `null` before the clock starts.

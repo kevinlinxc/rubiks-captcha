@@ -178,6 +178,9 @@
           // One key per line, arrays kept inline so they wrap at the commas.
           out.textContent = JSON.stringify(res, null, 2).replace(/\[[^\]]*\]/g, (a) => JSON.stringify(JSON.parse(a)).replace(/,/g, ', '));
         },
+        onFlagged() {
+          out.textContent = 'onFlagged() fired: the moves were too evenly spaced';
+        },
         onTimeout() {
           out.textContent = 'onTimeout() fired';
         },

@@ -8,6 +8,7 @@ import {
   inLayer,
   invertMove,
   isSolved,
+  looksRobotic,
   parseMove,
   worldNormal,
 } from './core.js';
@@ -143,6 +144,7 @@ export class CubeCaptcha {
       className: '',
       timeLimit: 600,
       scrambleAnimation: true,
+      checkTiming: true,
       ...options,
     };
     this.palette = { ...DEFAULT_PALETTE, ...(this.opts.theme === 'dark' && { body: '#0b1020' }), ...this.opts.palette };
@@ -213,6 +215,7 @@ export class CubeCaptcha {
     this._needsScramble = false;
     this._cancelTurns();
     this.moves = [];
+    this._times = [];
     this.cube = applyMoves(createSolvedCube(), this.scramble);
     if (this.el) this._changed();
   }
@@ -225,7 +228,7 @@ export class CubeCaptcha {
   turn(move) {
     parseMove(move);
     if (this._locked) return;
-    this.queue.push(move);
+    this.queue.push({ move, at: performance.now() });
     this._pump();
   }
 
@@ -256,7 +259,7 @@ export class CubeCaptcha {
 
   undo() {
     if (this._locked) return;
-    this.queue.push(null);
+    this.queue.push({ move: null });
     this._pump();
   }
 
@@ -282,7 +285,7 @@ export class CubeCaptcha {
 
   getResponse() {
     if (!this.solved) return null;
-    return { token: this.opts.token ?? null, scramble: this.scramble, moves: [...this.moves] };
+    return { token: this.opts.token ?? null, scramble: this.scramble, moves: [...this.moves], times: this._times.map((t) => Math.round(t - this._times[0])) };
   }
 
   /** Seconds left on the countdown, or null when there is no timer running. */
@@ -460,17 +463,22 @@ export class CubeCaptcha {
 
   _tick() {
     if (this._locked) return clearInterval(this._timer);
-    if (Date.now() >= this.deadline) return this._onTimeout();
+    if (Date.now() >= this.deadline) return this._stop('time');
     if (this.el) this._changed();
   }
 
-  _onTimeout() {
+  // Lock the cube and offer Try again: out of time, or flagged as a robot.
+  _stop(why) {
     clearInterval(this._timer);
-    this.expired = true;
+    this.expired = why;
     this._cancelTurns();
-    this.el?.classList.add('ccap--expired');
-    if (this.el) this._changed();
-    this.opts.onTimeout?.();
+    if (this.el) {
+      this.el.querySelector('.ccap-out span').textContent = why === 'time' ? "Time's up" : 'You solve like a robot';
+      this.el.classList.add('ccap--expired');
+      this._changed();
+    }
+    if (why === 'time') this.opts.onTimeout?.();
+    else this.opts.onFlagged?.();
   }
 
   _cancelTurns() {
@@ -482,7 +490,8 @@ export class CubeCaptcha {
   _pump() {
     if (this.active || this._locked) return;
     while (this.queue.length) {
-      const next = this.queue.shift();
+      // `at` is when the move was asked for: the animation would even out the gaps.
+      const { move: next, at } = this.queue.shift();
       const undo = next === null;
       if (undo && !this.moves.length) continue;
       const move = undo ? invertMove(this.moves.at(-1)) : next;
@@ -496,8 +505,13 @@ export class CubeCaptcha {
         () => {
           this.active = null;
           applyMove(this.cube, move);
-          if (undo) this.moves.pop();
-          else this.moves.push(move);
+          if (undo) {
+            this.moves.pop();
+            this._times.pop();
+          } else {
+            this.moves.push(move);
+            this._times.push(at);
+          }
           const solved = isSolved(this.cube);
           this.opts.onMove?.({ move, moves: [...this.moves], solved });
           if (solved) this._onSolved();
@@ -510,12 +524,13 @@ export class CubeCaptcha {
   }
 
   _onSolved() {
+    if (this.opts.checkTiming && looksRobotic(this._times)) return this._stop('robot');
     this.solved = true;
     clearInterval(this._timer);
     this.queue = [];
     this.el.classList.add('ccap--solved');
     const res = this.getResponse();
-    this.input.value = JSON.stringify(res.token ? { token: res.token, moves: res.moves } : res);
+    this.input.value = JSON.stringify(res.token ? { token: res.token, moves: res.moves, times: res.times } : res);
     this.input.dispatchEvent(new Event('change', { bubbles: true }));
     this._setChecked(true);
     setTimeout(() => this.close(), 900);
@@ -527,7 +542,7 @@ export class CubeCaptcha {
     let text = '';
     if (this._scrambling) text = 'Scrambling...';
     else if (this.solved) text = limit > 0 ? `Solved with ${clock(left)} left` : 'Solved';
-    else if (this.expired) text = '0:00';
+    else if (this.expired) text = this.expired === 'time' ? '0:00' : '';
     else if (this.deadline) text = clock(left);
     else if (limit > 0) text = clock(limit * 1000);
     if (this.countEl.textContent !== text) this.countEl.textContent = text;

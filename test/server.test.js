@@ -5,11 +5,13 @@ import { invertMove } from '../src/core.js';
 
 const secret = 'test-secret-0123456789';
 const solve = (s) => [...s].reverse().map(invertMove);
+// Uneven gaps, like a person's.
+const human = (moves) => moves.map((_, i) => i * 400 + (i * i * 137) % 390);
 
 test('round trip verifies', async () => {
   const c = createChallenge({ secret });
   assert.equal(c.scramble.length, 25);
-  const r = await verifySolution({ secret, token: c.token, moves: solve(c.scramble) });
+  const r = await verifySolution({ secret, token: c.token, moves: solve(c.scramble), times: human(c.scramble) });
   assert.equal(r.ok, true);
   assert.equal(r.nonce, c.nonce);
 });
@@ -34,8 +36,8 @@ test('replay hook rejects reused nonces', async () => {
   const isNonceUsed = (n) => used.has(n) || (used.add(n), false);
   const c = createChallenge({ secret });
   const moves = solve(c.scramble);
-  assert.equal((await verifySolution({ secret, token: c.token, moves, isNonceUsed })).ok, true);
-  assert.equal((await verifySolution({ secret, token: c.token, moves, isNonceUsed })).reason, 'replayed');
+  assert.equal((await verifySolution({ secret, token: c.token, moves, times: human(moves), isNonceUsed })).ok, true);
+  assert.equal((await verifySolution({ secret, token: c.token, moves, times: human(moves), isNonceUsed })).reason, 'replayed');
 });
 
 test('short secrets are refused', () => {
@@ -45,14 +47,28 @@ test('short secrets are refused', () => {
 test('createCaptcha: zero-config round trip, string or object, one use each', async () => {
   const captcha = createCaptcha();
   const c = captcha.challenge();
-  const field = JSON.stringify({ token: c.token, moves: solve(c.scramble) });
+  const field = JSON.stringify({ token: c.token, moves: solve(c.scramble), times: human(c.scramble) });
   assert.equal((await captcha.verify(field)).ok, true);
   assert.equal((await captcha.verify(field)).reason, 'replayed');
   const d = captcha.challenge();
   assert.equal((await captcha.verify({ token: d.token, moves: ['R'] })).reason, 'not-solved');
-  assert.equal((await captcha.verify({ token: d.token, moves: solve(d.scramble) })).ok, true);
+  assert.equal((await captcha.verify({ token: d.token, moves: solve(d.scramble), times: human(d.scramble) })).ok, true);
   assert.equal((await captcha.verify('not json')).reason, 'malformed-token');
   assert.equal((await captcha.verify(undefined)).reason, 'missing-token');
   // A different instance has a different random secret.
   assert.equal((await createCaptcha().verify(field)).reason, 'bad-signature');
+});
+
+test('evenly timed solves are rejected, and the challenge can be retried', async () => {
+  const captcha = createCaptcha();
+  const c = captcha.challenge(), moves = solve(c.scramble), token = c.token;
+  const reason = async (times, cap = captcha) => (await cap.verify({ token, moves, times })).reason;
+  assert.equal(await reason(moves.map((_, i) => i * 200)), 'robotic');
+  assert.equal(await reason(moves.map(() => 0)), 'robotic');
+  assert.equal(await reason(undefined), 'missing-times');
+  assert.equal(await reason([0, 1]), 'missing-times');
+  assert.equal(await reason(moves.map((_, i) => -i)), 'missing-times');
+  assert.equal(await reason(human(moves)), undefined);
+  const off = createCaptcha({ checkTiming: false }), d = off.challenge();
+  assert.equal((await off.verify({ token: d.token, moves: solve(d.scramble) })).ok, true);
 });

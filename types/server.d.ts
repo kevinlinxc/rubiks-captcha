@@ -17,13 +17,17 @@ export declare function createChallenge(options: {
 
 export type VerifyResult =
   | { ok: true; nonce: string; expiresAt: number; moveCount: number }
-  | { ok: false; reason: 'missing-token' | 'malformed-token' | 'bad-signature' | 'expired' | 'not-solved' | 'replayed' };
+  | { ok: false; reason: 'missing-token' | 'malformed-token' | 'bad-signature' | 'expired' | 'not-solved' | 'missing-times' | 'robotic' | 'replayed' };
 
 export declare function verifySolution(options: {
   secret: string;
   token: unknown;
   moves: unknown;
+  /** When each move was made, in ms. Required unless `checkTiming` is false. */
+  times?: unknown;
   maxMoves?: number;
+  /** Reject solves whose moves are too evenly spaced for a person. Default true. */
+  checkTiming?: boolean;
   /** Return true if this nonce was already used; store it otherwise. */
   isNonceUsed?: (nonce: string, expiresAt: number) => boolean | Promise<boolean>;
 }): Promise<VerifyResult>;
@@ -39,7 +43,7 @@ export interface NonceStore {
 export interface Captcha {
   /** A fresh challenge to pass to the widget: `renderCaptcha(el, captcha.challenge())`. */
   challenge(): { scramble: Move[]; token: string };
-  /** Check the hidden field's value (JSON string) or the parsed `{ token, moves }`. Each solve passes once. */
+  /** Check the hidden field's value (JSON string) or the parsed `{ token, moves, times }`. Each solve passes once. */
   verify(response: unknown): Promise<VerifyResult>;
 }
 
@@ -54,6 +58,8 @@ export declare function createCaptcha(options?: {
   scrambleLength?: number;
   ttlSeconds?: number;
   maxMoves?: number;
+  /** Reject solves whose moves are too evenly spaced for a person. Default true. */
+  checkTiming?: boolean;
   nonceStore?: NonceStore;
 }): Captcha;
 

@@ -111,6 +111,20 @@ export function generateScramble(length = DEFAULT_SCRAMBLE_LENGTH, random = Math
   }
 }
 
+/**
+ * Basic bot check. `times` is when each move was made, in ms. People speed up
+ * and pause, so their gaps vary a lot. Scripts tend to play moves at a fixed
+ * pace, or all at once. True when at least 80% of the gaps sit within 10%
+ * (or 15 ms) of the median gap. Needs 11 moves, since a short solve can be
+ * steady by chance.
+ */
+export function looksRobotic(times) {
+  const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
+  if (gaps.length < 10) return false;
+  const median = gaps[gaps.length >> 1], tolerance = Math.max(15, median * 0.1);
+  return gaps.filter((g) => Math.abs(g - median) <= tolerance).length >= gaps.length * 0.8;
+}
+
 export function checkSolution(scramble, solution, { maxMoves = 2000 } = {}) {
   if (!Array.isArray(scramble) || !Array.isArray(solution)) return false;
   if (solution.length > maxMoves) return false;

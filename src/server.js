@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { DEFAULT_SCRAMBLE_LENGTH, checkSolution, generateScramble } from './core.js';
+import { DEFAULT_SCRAMBLE_LENGTH, checkSolution, generateScramble, looksRobotic } from './core.js';
 
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
 
@@ -22,7 +22,10 @@ export function createChallenge({ secret, scrambleLength = DEFAULT_SCRAMBLE_LENG
   return { scramble, token: `${payload}.${sign(secret, payload)}`, nonce, expiresAt };
 }
 
-export async function verifySolution({ secret, token, moves, maxMoves = 2000, isNonceUsed } = {}) {
+const validTimes = (times, moves) =>
+  Array.isArray(times) && times.length === moves.length && times.every((t, i) => Number.isFinite(t) && (i === 0 || t >= times[i - 1]));
+
+export async function verifySolution({ secret, token, moves, times, maxMoves = 2000, checkTiming = true, isNonceUsed } = {}) {
   requireSecret(secret);
   if (typeof token !== 'string') return { ok: false, reason: 'missing-token' };
   const [payload, mac] = token.split('.');
@@ -42,6 +45,10 @@ export async function verifySolution({ secret, token, moves, maxMoves = 2000, is
   }
   if (Date.now() > data.e) return { ok: false, reason: 'expired' };
   if (!checkSolution(data.s, moves, { maxMoves })) return { ok: false, reason: 'not-solved' };
+  if (checkTiming) {
+    if (!validTimes(times, moves)) return { ok: false, reason: 'missing-times' };
+    if (looksRobotic(times)) return { ok: false, reason: 'robotic' };
+  }
   // Checked last so a failed attempt doesn't burn the challenge.
   if (isNonceUsed && (await isNonceUsed(data.n, data.e))) return { ok: false, reason: 'replayed' };
   return { ok: true, nonce: data.n, expiresAt: data.e, moveCount: moves.length };
@@ -58,6 +65,7 @@ export function createCaptcha({
   scrambleLength = DEFAULT_SCRAMBLE_LENGTH,
   ttlSeconds = 900,
   maxMoves = 2000,
+  checkTiming = true,
   nonceStore = memoryNonceStore(),
 } = {}) {
   requireSecret(secret);
@@ -69,7 +77,7 @@ export function createCaptcha({
     },
     /**
      * Check the widget's response: the hidden field's value (a JSON string)
-     * or the parsed `{ token, moves }`. Each solved challenge passes once.
+     * or the parsed `{ token, moves, times }`. Each solved challenge passes once.
      */
     async verify(response) {
       let data = response;
@@ -80,7 +88,7 @@ export function createCaptcha({
           return { ok: false, reason: 'malformed-token' };
         }
       }
-      return verifySolution({ secret, token: data?.token, moves: data?.moves, maxMoves, isNonceUsed: nonceStore.isUsed });
+      return verifySolution({ secret, token: data?.token, moves: data?.moves, times: data?.times, maxMoves, checkTiming, isNonceUsed: nonceStore.isUsed });
     },
   };
 }

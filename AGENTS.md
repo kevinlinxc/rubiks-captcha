@@ -32,6 +32,7 @@ app.post('/signup', async (req, res) => {
 
 - `verify` accepts the raw field value (a JSON string) or the parsed object. It returns `{ ok: true, ... }` or `{ ok: false, reason }`. It doesn't throw on bad input.
 - The body parser must read form fields, for example `express.urlencoded()` for normal form posts or `express.json()` for fetch posts.
+- Solves made at a steady pace fail with `reason: 'robotic'`. `times` (when each move was made) must be sent along with `moves`, so pass the field value through unchanged. Automated end-to-end tests that solve the cube need uneven delays between moves, or `checkTiming: false` on both the widget and `createCaptcha`.
 - Each solved challenge passes once. A second `verify` with the same value returns `reason: 'replayed'`. Verify once per submission, and don't verify again on a retry of the same request.
 - Without options, the secret is random per process and used tokens are kept in memory. That breaks with several instances, serverless functions or restarts. In those setups, set `CUBE_CAPTCHA_SECRET` (16+ characters, the same on every instance) and pass a shared `nonceStore` (see the README's Redis example).
 - `cube-captcha/server` uses `node:crypto`. Don't import it in browser code.
@@ -74,7 +75,7 @@ The file is `node_modules/cube-captcha/dist/cube-captcha.iife.js`. Serve it as a
 - `scrambleLength` is set on the server (`createCaptcha({ scrambleLength })`) when you use `challengeUrl`. The default is 25, a full scramble that many people can't solve. Use around 5 for a general audience.
 - `timeLimit` (seconds, default 600, 0 disables it). Keep the server's `ttlSeconds` (default 900) above it.
 - `theme: 'dark'`, `size` (px, default 260), `inline: true` to show the cube in the page instead of a popup, `className` for styling hooks.
-- Callbacks: `onSuccess({ token, scramble, moves })`, `onMove`, `onTimeout`.
+- Callbacks: `onSuccess({ token, scramble, moves, times })`, `onMove`, `onTimeout`, `onFlagged`.
 
 ## Don't
 

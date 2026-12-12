@@ -27,4 +27,6 @@ export declare function applyMove(cube: Cube, move: Move): Cube;
 export declare function applyMoves(cube: Cube, moves: readonly Move[]): Cube;
 export declare function isSolved(cube: Cube): boolean;
 export declare function generateScramble(length?: number, random?: () => number): Move[];
+/** True when moves made at `times` (ms) are too evenly spaced for a person. Always false under 11 moves. */
+export declare function looksRobotic(times: readonly number[]): boolean;
 export declare function checkSolution(scramble: readonly string[], solution: readonly string[], options?: { maxMoves?: number }): boolean;

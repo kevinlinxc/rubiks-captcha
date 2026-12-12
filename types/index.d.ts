@@ -6,6 +6,8 @@ export interface CaptchaResponse {
   token: string | null;
   scramble: Move[];
   moves: Move[];
+  /** When each move was made, in ms since the first one. */
+  times: number[];
 }
 
 export interface CaptchaOptions {
@@ -50,6 +52,13 @@ export interface CaptchaOptions {
   scrambleAnimation?: boolean;
   /** Called when the countdown reaches zero. The cube locks and offers Try again. */
   onTimeout?: () => void;
+  /**
+   * Flag solves whose moves are too evenly spaced for a person, and offer Try
+   * again. Set it to match the server's `checkTiming`. Default true.
+   */
+  checkTiming?: boolean;
+  /** Called when a solve is flagged by `checkTiming`. */
+  onFlagged?: () => void;
   onSuccess?: (response: CaptchaResponse) => void;
   onMove?: (info: { move: Move; moves: Move[]; solved: boolean }) => void;
 }
