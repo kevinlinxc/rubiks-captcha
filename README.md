@@ -117,10 +117,7 @@ The package includes TypeScript types. The cube engine (`applyMoves`, `isSolved`
 
 ## Caveats
 
-- **Not bot-proof.** The page receives the scramble, so a program can play it backwards.
-- **Difficult.** Many people can't solve a full scramble. Use a lower `scrambleLength`, such as 5, for a general audience.
-- **Token lifetime.** Keep `ttlSeconds` above `timeLimit`, because Try again reuses the token.
-- **Accessibility.** The puzzle doesn't work with screen readers, so offer another way to pass. It also requires WebGL.
+The scramble is sent to the frontend so bots could solve it, if they can figure out inputting moves. The library tries to detect bots by input speed and timing but it's just a heuristic. This library is just more for fun/absurdism.
 
 ## Development
 
