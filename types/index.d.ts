@@ -29,11 +29,10 @@ export interface CaptchaOptions {
   /**
    * Which controls to start with. 'keyboard': keys turn faces and dragging
    * anywhere rotates the cube. 'touch': dragging a face turns it, dragging
-   * outside the cube rotates it, and keys do nothing. 'auto' picks touch on
-   * phones and tablets. The user can switch; their choice is remembered in this
-   * browser and wins over this option. Default 'auto'.
+   * outside the cube rotates it, and keys do nothing. The user can switch; their
+   * choice is remembered in this browser and wins over this option. Default 'touch'.
    */
-  defaultControls?: 'auto' | 'keyboard' | 'touch';
+  defaultControls?: 'touch' | 'keyboard';
   /**
    * Show a small orbit icon in the corner of the cube area, hinting that the
    * cube can be rotated. Default true.

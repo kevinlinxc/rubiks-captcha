@@ -51,7 +51,16 @@ Without a bundler, use the standalone build:
 
 ## Controls
 
-Clicking the checkbox opens the cube. There are two control modes. Phones and tablets start in touch mode, everything else in keyboard mode. Users can switch from the Controls menu in the footer.
+Clicking the checkbox opens the cube. There are two control modes, touch (the default) and keyboard. Users can switch from the Controls menu in the footer.
+
+### Touch mode
+
+| input | action |
+|---|---|
+| Drag on the cube | Turn the outer row or column under your finger. Middle rows don't move. |
+| Drag outside the cube | Rotate the cube |
+
+Keys do nothing in this mode, except Escape.
 
 ### Keyboard mode
 
@@ -65,14 +74,7 @@ Face keys are relative to the current view: F turns the face pointing at you, U 
 | Arrow keys | Rotate the cube a quarter turn |
 | Drag anywhere | Rotate the cube. Horizontal drags turn it around U. Vertical drags turn it around R, or around F if the drag starts on the right face. On release it snaps to the nearest level view. |
 
-### Touch mode
-
-| input | action |
-|---|---|
-| Drag on the cube | Turn the outer row or column under your finger. Middle rows don't move. |
-| Drag outside the cube | Rotate the cube |
-
-Face, rotation and undo keys do nothing in this mode. Escape closes the panel in both modes, and progress is kept.
+Escape closes the panel in both modes, and progress is kept.
 
 ## Server
 
@@ -107,7 +109,7 @@ The lower-level `createChallenge` and `verifySolution` are also exported.
 | `inputName` | `cube-captcha-response` | Name of the hidden field |
 | `theme` | `light` | `light` or `dark` |
 | `size` | `260` | Cube area in CSS px. Shrinks if the window is too small. |
-| `defaultControls` | `auto` | `auto`, `keyboard` or `touch`. `auto` picks touch on phones and tablets. A user's own choice is saved in their browser and takes precedence. |
+| `defaultControls` | `touch` | `touch` or `keyboard`. A user's own choice is saved in their browser and takes precedence. |
 | `orbitHint` | `true` | Show a small rotate icon in the corner of the cube area |
 | `inline` | `false` | Show the panel in the page instead of as a popup |
 | `className` | | Extra classes for the checkbox and the panel |

@@ -119,8 +119,6 @@ function savedMode() {
     if (saved === 'keyboard' || saved === 'touch') return saved;
   } catch {}
 }
-// Phones and tablets: the main pointer is a finger.
-const deviceMode = () => (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard');
 const clock = (ms) => {
   const t = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
@@ -139,7 +137,7 @@ export class CubeCaptcha {
       inputName: 'cube-captcha-response',
       theme: 'light',
       size: 260,
-      defaultControls: 'auto',
+      defaultControls: 'touch',
       orbitHint: true,
       inline: false,
       className: '',
@@ -149,8 +147,7 @@ export class CubeCaptcha {
     };
     this.palette = { ...DEFAULT_PALETTE, ...(this.opts.theme === 'dark' && { body: '#0b1020' }), ...this.opts.palette };
     // The user's own switch (saved per browser) wins over the default.
-    const mode = this.opts.defaultControls;
-    this.controls = savedMode() ?? (mode === 'keyboard' || mode === 'touch' ? mode : deviceMode());
+    this.controls = savedMode() ?? (this.opts.defaultControls === 'keyboard' ? 'keyboard' : 'touch');
     this.root = root;
     this.view = HOME;
     this._tasks = new Set();
@@ -269,13 +266,13 @@ export class CubeCaptcha {
    * keys do nothing. `remember` saves it as this browser's preference.
    */
   setControls(mode, remember = false) {
-    const touch = mode === 'touch';
+    const touch = mode !== 'keyboard';
     this.controls = touch ? 'touch' : 'keyboard';
     this.helpList.innerHTML = (touch
       ? ['Drag an outer row or column to turn it', 'Drag outside the cube to rotate it']
       : ['U, D, L, R, F, B turn the face in that spot: F faces you, U is on top', 'Hold Shift to turn it the other way', 'X, Y, Z turn the whole cube', `${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl+'}Z undoes a move`, 'Drag or use the arrow keys to look around']
     ).map((t) => `<li>${t}</li>`).join('');
-    this.modeBtn.textContent = touch ? 'Use the keyboard' : 'Use touch';
+    this.modeBtn.textContent = touch ? 'Switch to keyboard controls' : 'Switch to touch controls';
     if (remember) {
       try {
         localStorage.setItem(MODE_KEY, this.controls);
