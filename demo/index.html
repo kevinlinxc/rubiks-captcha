@@ -35,12 +35,18 @@
     .field .err { font-size: 12px; color: #e5484d; }
     .field .err:empty { display: none; }
     .field input[aria-invalid=true] { border-color: #e5484d; }
-    #captcha .ccap-box { display: flex; }
+    #captcha .ccap-box { display: flex; transition: border-color .15s, box-shadow .15s; }
+    /* Submitted without solving: mark the checkbox, and the cube if it's open. */
+    body.unsolved #captcha .ccap-box, body.unsolved .ccap-panel { border-color: #e5484d; }
+    body.unsolved #captcha .ccap-box { box-shadow: 0 0 0 4px rgba(229,72,77,.15); }
+    .shake { animation: shake .4s ease-in-out; }
+    @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+    #captcha-err { display: block; margin-top: 6px; font-size: 12px; font-weight: 500; color: #e5484d; }
+    #captcha-err:empty { display: none; }
     button[type=submit] { padding: 12px; font: inherit; font-weight: 600; color: #fff; background: #111; border: 0; border-radius: 10px; cursor: pointer;
       transition: transform .15s, box-shadow .15s, opacity .2s; }
     body.dark button[type=submit] { color: #111; background: #f2f2f5; }
-    button[type=submit]:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,0,0,.18); }
-    button[type=submit]:disabled { cursor: not-allowed; opacity: .45; }
+    button[type=submit]:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,0,0,.18); }
     .fine { margin: 0; font-size: 13px; opacity: .6; text-align: center; }
     .fine a { color: inherit; }
     #welcome h2 { margin: 12px 0 6px; font-size: 24px; letter-spacing: -.02em; }
@@ -106,8 +112,8 @@
         <label class="field" style="--i:2"><span>Email</span><input name="email" value="ada@example.com" readonly tabindex="-1" type="email" autocomplete="email" required /></label>
         <label class="field" style="--i:3"><span>Password</span><input name="password" value="correct-horse-battery" readonly tabindex="-1" type="password" autocomplete="new-password" minlength="8" required /></label>
         <label class="field" style="--i:4"><span>Confirm password</span><input name="confirm" value="correct-horse-battery" readonly tabindex="-1" type="password" autocomplete="new-password" required aria-describedby="confirm-err" /><small class="err" id="confirm-err" aria-live="polite"></small></label>
-        <div style="--i:5"><div id="captcha"></div></div>
-        <button type="submit" style="--i:6" disabled>Create account</button>
+        <div style="--i:5"><div id="captcha"></div><small id="captcha-err" role="alert"></small></div>
+        <button type="submit" style="--i:6">Create account</button>
         <p class="fine" style="--i:7">Already have an account? <a href="#">Sign in</a></p>
       </form>
       <section id="welcome" hidden>
@@ -144,11 +150,26 @@
     import { renderCaptcha } from '../src/index.js';
     const opts = document.getElementById('opts');
     const signup = document.getElementById('signup');
-    const submit = signup.querySelector('button[type=submit]');
+    const captchaErr = document.getElementById('captcha-err');
     const out = document.getElementById('out');
     const welcome = document.getElementById('welcome');
     const DEFAULTS = { scrambleLength: 25, timeLimit: 600, scrambleAnimation: true, defaultControls: 'touch', orbitHint: true, theme: 'light', size: 260, inputName: 'cube-captcha-response' };
     let cap;
+
+    function setUnsolved(on) {
+      document.body.classList.toggle('unsolved', on);
+      captchaErr.textContent = on ? 'Solve the cube to continue' : '';
+      if (!on) return;
+      for (const el of document.querySelectorAll('#captcha .ccap-box, .ccap-panel')) {
+        el.classList.remove('shake');
+        void el.offsetWidth; // restart the shake on every press
+        el.classList.add('shake');
+        el.addEventListener('animationend', () => el.classList.remove('shake'), { once: true });
+      }
+      const check = document.querySelector('#captcha .ccap-check');
+      check.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (!document.querySelector('.ccap-panel:not([hidden])')) check.focus({ preventScroll: true });
+    }
 
     function readOptions() {
       const o = {};
@@ -166,7 +187,7 @@
       // `defaultControls` option here is what you see.
       localStorage.removeItem('cube-captcha-controls');
       cap?.destroy();
-      submit.disabled = true;
+      setUnsolved(false);
       signup.hidden = false;
       welcome.hidden = true;
       out.textContent = '(not solved yet)';
@@ -174,7 +195,7 @@
       cap = window.rc = renderCaptcha('#captcha', {
         ...o,
         onSuccess(res) {
-          submit.disabled = false;
+          setUnsolved(false);
           // One key per line, arrays kept inline so they wrap at the commas.
           out.textContent = JSON.stringify(res, null, 2).replace(/\[[^\]]*\]/g, (a) => JSON.stringify(JSON.parse(a)).replace(/,/g, ', '));
         },
@@ -293,7 +314,7 @@
     signup.addEventListener('submit', (e) => {
       e.preventDefault();
       const res = cap.getResponse();
-      if (!res) return;
+      if (!res) return setUnsolved(true);
       document.getElementById('who').textContent = signup.elements.first.value;
       document.getElementById('count').textContent = `${res.moves.length} move${res.moves.length === 1 ? '' : 's'}`;
       signup.hidden = true;
