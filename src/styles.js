@@ -20,6 +20,8 @@ const CSS = `
 .ccap-panel{position:fixed;z-index:2147483000;box-shadow:0 1px 2px rgba(0,0,0,.06),0 20px 50px rgba(30,40,80,.14)}
 .ccap-panel.ccap--dark{box-shadow:0 20px 60px rgba(8,12,40,.55)}
 .ccap-panel--inline{position:static}
+.ccap-cover{position:absolute;inset:-1px;z-index:2;border-radius:inherit;pointer-events:none;
+  background-image:linear-gradient(90deg,transparent 30%,var(--ccap-bg) 0 35%,transparent 0 65%,var(--ccap-bg) 0 70%,transparent 0),linear-gradient(transparent 30%,var(--ccap-bg) 0 35%,transparent 0 65%,var(--ccap-bg) 0 70%,transparent 0)}
 .ccap-label{flex:1}
 .ccap-brand{display:none;align-items:center;gap:4px;font-size:10px;color:var(--ccap-muted);fill:currentColor;letter-spacing:.02em}
 .ccap[hidden]{display:none}

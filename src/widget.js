@@ -187,9 +187,10 @@ export class CubeCaptcha {
       this._ensurePanel();
       this.el.hidden = false;
       this._place();
-      this._emerge();
-      if (this._needsScramble) this._playScramble();
-      else if (!this.deadline) this._startTimer();
+      this._emerge(() => {
+        if (this._needsScramble) this._playScramble();
+        else if (!this.deadline) this._startTimer();
+      });
       if (!this.opts.inline) {
         this.el.focus({ preventScroll: true });
         for (const [t, ev, fn] of this._docListeners) t.addEventListener(ev, fn, true);
@@ -204,6 +205,7 @@ export class CubeCaptcha {
 
   close() {
     if (!this.el || this.el.hidden) return;
+    this._growing?.end();
     this.el.hidden = true;
     for (const [t, ev, fn] of this._docListeners) t.removeEventListener(ev, fn, true);
     this._ro?.disconnect();
@@ -296,7 +298,7 @@ export class CubeCaptcha {
   }
 
   get _locked() {
-    return this.solved || this.expired || this._scrambling;
+    return this.solved || this.expired || this._scrambling || this._needsScramble;
   }
 
   destroy() {
@@ -364,20 +366,44 @@ export class CubeCaptcha {
     this.el.style.left = `${Math.max(m, Math.min(b.left, innerWidth - p.width - m))}px`;
   }
 
-  // Grow the panel out of the checkbox tile.
-  _emerge() {
+  // Grow the panel out of the checkbox tile, then call `done`. It starts as a
+  // copy of the tile, and the cover fades to show the cube once the panel is
+  // big enough to read as one. Only transform and opacity change, so phones can
+  // run it without repainting.
+  _emerge(done) {
     const { el, check } = this;
-    if (this._reduced?.matches || this.opts.inline || !el.animate) return;
+    if (this._reduced?.matches || this.opts.inline || !el.animate) return done();
     const a = check.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
     const dx = a.left + a.width / 2 - (parseFloat(el.style.left) + w / 2), dy = a.top + a.height / 2 - (parseFloat(el.style.top) + h / 2);
-    el.animate(
-      [
-        { transform: `translate(${dx}px,${dy}px) scale(${a.width / w},${a.height / h})`, opacity: 0 },
-        { opacity: 1, offset: 0.15 },
-        { transform: 'none', opacity: 1 },
-      ],
-      { duration: OPEN_MS, easing: 'cubic-bezier(.45,.05,.2,1.08)' },
+    const cover = document.createElement('div');
+    cover.className = 'ccap-cover';
+    cover.style.backgroundColor = getComputedStyle(check).backgroundColor;
+    el.append(cover);
+    const timing = { duration: OPEN_MS, fill: 'both' };
+    const grow = el.animate(
+      [{ transform: `translate(${dx}px,${dy}px) scale(${a.width / w},${a.height / h})` }, { transform: 'none' }],
+      { ...timing, easing: 'cubic-bezier(.45,.05,.2,1.08)' },
     );
+    const fade = cover.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0, offset: 0.8 }, { opacity: 0 }], timing);
+    const end = () => {
+      grow.cancel();
+      cover.remove();
+      this._growing = null;
+    };
+    this._growing = { end };
+    grow.onfinish = () => {
+      end();
+      done();
+    };
+    // Setting up WebGL can stall a phone for a moment. Hold the first frame
+    // until the cube has been drawn, or the stall eats the animation.
+    grow.pause();
+    fade.pause();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (this._growing?.end !== end) return;
+      grow.play();
+      fade.play();
+    }));
   }
 
   // Re-place every frame while the box keeps moving; stop once it has sat
@@ -405,6 +431,7 @@ export class CubeCaptcha {
     this.scramble.forEach(parseMove);
     this.solved = false;
     this._scrambling = false;
+    this._needsScramble = false;
     this._cancelTurns();
     this.el?.classList.remove('ccap--solved', 'ccap--scrambling');
     this.input.value = '';
