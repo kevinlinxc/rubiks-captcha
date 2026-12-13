@@ -1,5 +1,7 @@
 export type Face = 'U' | 'D' | 'R' | 'L' | 'F' | 'B';
-export type Move = Face | `${Face}'`;
+/** Middle layers. M turns the same way as L, E as D, S as F. */
+export type Slice = 'M' | 'E' | 'S';
+export type Move = Face | `${Face}'` | Slice | `${Slice}'`;
 export type StickerColor = 'white' | 'yellow' | 'red' | 'orange' | 'green' | 'blue';
 export type Vec3 = [number, number, number];
 
@@ -14,10 +16,12 @@ export interface Cube {
 }
 
 export declare const FACES: Record<Face, { normal: Vec3; color: StickerColor }>;
+/** The 12 face turns, which scrambles are made of. */
 export declare const MOVES: Move[];
+export declare const SLICES: Record<Slice, Face>;
 export declare const DEFAULT_SCRAMBLE_LENGTH: number;
 
-export declare function parseMove(move: string): { face: Face; normal: Vec3; sign: 1 | -1 };
+export declare function parseMove(move: string): { face: Face | Slice; normal: Vec3; layer: 0 | 1; sign: 1 | -1 };
 export declare function invertMove(move: Move): Move;
 export declare function rotate90(v: Vec3, n: Vec3, sign: 1 | -1): Vec3;
 export declare function worldNormal(c: Cubie, n: Vec3): Vec3;

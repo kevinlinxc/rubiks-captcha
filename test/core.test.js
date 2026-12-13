@@ -120,3 +120,29 @@ test('checkSolution accepts any solution and rejects junk', () => {
   assert.ok(!checkSolution(s, 'R'));
   assert.ok(!checkSolution(s, inverse, { maxMoves: 10 }));
 });
+
+test('slices: M follows L, E follows D, S follows F, and they undo', () => {
+  // The sticker in the middle of the front, top and front faces moves down, right, right.
+  const cases = { M: [[0, 0, 1], [0, -1, 0]], E: [[0, 0, 1], [1, 0, 0]], S: [[0, 1, 0], [1, 0, 0]] };
+  for (const [m, [from, to]] of Object.entries(cases)) {
+    const before = stickerAt(createSolvedCube(), from, from);
+    const cube = applyMove(createSolvedCube(), m);
+    assert.equal(stickerAt(cube, to, to), before, m);
+    assertValid(cube);
+    assert.ok(!isSolved(cube));
+    assert.ok(isSolved(applyMove(cube, invertMove(m))));
+    assert.ok(isSolved(applyMoves(createSolvedCube(), [m, m, m, m])));
+  }
+});
+
+test('turning every layer the same way is a whole-cube turn, which is still solved', () => {
+  for (const moves of [["R", "M'", "L'"], ["U", "E'", "D'"], ["F", "S", "B'"]]) {
+    assert.ok(isSolved(applyMoves(createSolvedCube(), moves)), moves.join(' '));
+  }
+  assert.ok(checkSolution(['R'], ["M'", "L'"]));
+});
+
+test('scrambles never use slices', () => {
+  assert.ok(MOVES.every((m) => !'MES'.includes(m[0])));
+  assert.throws(() => applyMove(createSolvedCube(), 'x'));
+});

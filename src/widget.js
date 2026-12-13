@@ -8,6 +8,7 @@ import {
   inLayer,
   invertMove,
   isSolved,
+  SLICES,
   looksRobotic,
   parseMove,
   worldNormal,
@@ -113,6 +114,18 @@ const PULL = 0.45, PULL_RANGE = Math.PI / 4, SNAP_MS = 320;
 function pulled(raw) {
   const level = nearestLevel(raw), w = PULL * Math.max(0, 1 - qangle(raw, level) / PULL_RANGE) ** 2;
   return slerp(raw, level, w);
+}
+
+// The move that turns layer -1, 0 or 1 along axis `a` by sign*90deg about `a`.
+function moveAbout(a, layer, sign) {
+  let face = faceOf(layer < 0 ? a.map((x) => -x) : a);
+  if (layer < 0) sign = -sign;
+  if (!layer) {
+    const slice = Object.keys(SLICES).find((s) => Math.abs(dot3(FACES[SLICES[s]].normal, a)) > 0.5);
+    if (SLICES[slice] !== face) sign = -sign;
+    face = slice;
+  }
+  return sign < 0 ? face : `${face}'`;
 }
 
 function savedMode() {
@@ -239,7 +252,9 @@ export class CubeCaptcha {
   /** Turn by view-relative notation: `R` turns whichever face is on the right of the screen now. */
   turnRelative(move) {
     parseMove(move);
-    this.turn(this._faces()[move[0]] + move.slice(1));
+    const slice = SLICES[move[0]], { sign } = parseMove(move);
+    const { normal } = FACES[this._faces()[slice ?? move[0]]];
+    this.turn(moveAbout(normal, slice ? 0 : 1, sign));
   }
 
   /** Whole-cube rotation x, y or z (add ' for the other way). Moves the view only. */
@@ -276,10 +291,11 @@ export class CubeCaptcha {
     const touch = mode !== 'keyboard';
     this.controls = touch ? 'touch' : 'keyboard';
     this.helpList.innerHTML = (touch
-      ? ['Drag an outer row or column to turn it', 'Drag outside the cube to rotate it']
+      ? ['Drag a row or column on the cube to turn it', 'Drag outside the cube to rotate it']
       : ['U, D, L, R, F, B turn the face in that spot: F faces you, U is on top', 'Hold Shift to turn it the other way', 'X, Y, Z turn the whole cube', `${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl+'}Z undoes a move`, 'Drag or use the arrow keys to look around']
     ).map((t) => `<li>${t}</li>`).join('');
     this.modeBtn.textContent = touch ? 'Switch to keyboard controls' : 'Switch to touch controls';
+    this._requestFrame(); // the centre letters only show in keyboard mode
     if (remember) {
       try {
         localStorage.setItem(MODE_KEY, this.controls);
@@ -658,31 +674,38 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
       }
     }
     const cam = { eye: qrot(this.view, [0, 0, CAM_DIST]), up: qrot(this.view, [0, 1, 0]) };
-    this.gl.draw(this.cube, cam, this.active?.anim);
     this._paintLabels();
+    this.gl.draw(this.cube, cam, this.active?.anim);
     if (this._tasks.size) this._requestFrame();
   }
 
   // Centre letters follow the view-relative mapping: each centre shows the
-  // key that turns it, upright for the current view.
+  // key that turns it, upright for the current view. Touch mode has no keys,
+  // so it has no letters.
   _paintLabels() {
+    if (this.controls === 'touch') {
+      if (this._painted !== 'none') this.gl.setLabels(Array(6).fill(['', 0]));
+      this._painted = 'none';
+      return;
+    }
     // Face turns spin the centre pieces in place, which spins their letters
-    // too, so work from where each centre's letter points now.
+    // too, and slices move them to other faces, so work from where each
+    // centre is and where its letter points now.
     const centres = Object.fromEntries(this.cube.cubies.filter((c) => c.stickers.length === 1).map((c) => {
       const n = c.stickers[0].normal, up = labelUp(n);
-      return [c.stickers[0].face, { up: worldNormal(c, up), right: worldNormal(c, cross3(up, n)) }];
+      return [c.stickers[0].face, { at: faceOf(worldNormal(c, n)), up: worldNormal(c, up), right: worldNormal(c, cross3(up, n)) }];
     }));
     const faces = viewFaces(this.view);
-    const key = FACE_ORDER.map((f) => faces[f]).join('') + Object.values(centres).map((c) => c.up).join();
+    const key = FACE_ORDER.map((f) => faces[f]).join('') + Object.values(centres).map((c) => c.at + c.up).join();
     if (key === this._painted) return;
     this._painted = key;
     const rel = Object.fromEntries(Object.entries(faces).map(([k, f]) => [f, k]));
     const N = (k) => FACES[faces[k]].normal;
     this.gl.setLabels([...'UDRLFB'].map((f) => {
-      const { up, right } = centres[f];
+      const { at, up, right } = centres[f];
       // Upright on screen: towards the top for side faces; for the top face
       // "up" points away from you, for the bottom face towards you.
-      const k = rel[f], want = k === 'U' ? N('B') : k === 'D' ? N('F') : N('U');
+      const k = rel[at], want = k === 'U' ? N('B') : k === 'D' ? N('F') : N('U');
       return [k, Math.round(Math.atan2(dot3(want, right), dot3(want, up)) / (Math.PI / 2))];
     }));
   }
@@ -711,7 +734,6 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
   }
 
   // A drag on a sticker: turn the layer that moves along with the cursor.
-  // The middle row does nothing: moves are face turns only, with no slices.
   _dragTurn({ n, p, X, Y }, dx, dy) {
     const s = [dx, -dy];
     let bestT = null, bestDot = 0;
@@ -723,11 +745,8 @@ ${this.opts.orbitHint ? '<svg class="ccap-orbit" viewBox="0 0 24 24" width="26" 
     }
     if (!bestT) return;
     const a = cross3(n, bestT), dir = Math.sign(bestDot), v = dot3(p, a), layer = v > 0.5 ? 1 : v < -0.5 ? -1 : 0;
-    if (!layer) return;
-    // Rotating +dir about a moves the grabbed sticker along dir*t. In move terms,
-    // a turn of face N = layer*a has sign dir*layer (sign -1 = clockwise).
-    const face = faceOf(a.map((x) => x * layer));
-    this.turn(dir * layer < 0 ? face : `${face}'`);
+    // Rotating +dir about a moves the grabbed sticker along dir*t.
+    this.turn(moveAbout(a, layer, dir));
   }
 
   _bindEvents() {

@@ -57,7 +57,7 @@ Clicking the checkbox opens the cube. There are two control modes, touch (the de
 
 | input | action |
 |---|---|
-| Drag on the cube | Turn the outer row or column under your finger. Middle rows don't move. |
+| Drag on the cube | Turn the row or column under your finger, middle ones included |
 | Drag outside the cube | Rotate the cube |
 
 Keys do nothing in this mode, except Escape.
@@ -126,7 +126,7 @@ The lower-level `createChallenge` and `verifySolution` are also exported.
 
 Methods: `open()`, `close()`, `turn(move)`, `turnRelative(move)`, `rotate(r)`, `align()`, `undo()`, `reset()`, `setChallenge({ scramble, token })`, `setControls(mode, remember?)`, `getResponse()`, `destroy()`. The `timeLeft` getter returns the seconds remaining, or `null` before the clock starts.
 
-`turn` takes fixed face names, which is how moves are recorded and verified. `turnRelative` takes face names relative to the current view.
+`turn` takes fixed face names, which is how moves are recorded and verified. It also takes `M`, `E` and `S` for the middle layers, which turn the same way as L, D and F. `turnRelative` takes face names relative to the current view.
 
 The package includes TypeScript types. The cube engine (`applyMoves`, `isSolved`, `checkSolution`, `generateScramble`, ...) is exported from `cube-captcha/core` and runs in Node.
 

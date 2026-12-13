@@ -10,6 +10,11 @@ export const FACES = {
   B: { normal: [0, 0, -1], color: 'blue' },
 };
 
+// Middle layers, each turning the same way as the face it is named after:
+// M follows L, E follows D, S follows F.
+export const SLICES = { M: 'L', E: 'D', S: 'F' };
+
+// Face turns only: scrambles don't use slices.
 export const MOVES = Object.keys(FACES).flatMap((f) => [f, `${f}'`]);
 
 export const DEFAULT_SCRAMBLE_LENGTH = 25;
@@ -17,11 +22,12 @@ export const DEFAULT_SCRAMBLE_LENGTH = 25;
 const OPPOSITE = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'B', B: 'F' };
 
 export function parseMove(move) {
-  if (typeof move !== 'string' || !/^[UDRLFB]'?$/.test(move)) {
+  if (typeof move !== 'string' || !/^[UDRLFBMES]'?$/.test(move)) {
     throw new Error(`Invalid move: ${JSON.stringify(move)}`);
   }
   // Clockwise when looking at the face = rotation of -90deg about its normal.
-  return { face: move[0], normal: FACES[move[0]].normal, sign: move[1] ? 1 : -1 };
+  const slice = SLICES[move[0]];
+  return { face: move[0], normal: FACES[slice ?? move[0]].normal, layer: slice ? 0 : 1, sign: move[1] ? 1 : -1 };
 }
 
 export const invertMove = (move) => (parseMove(move).sign === -1 ? `${move}'` : move[0]);
@@ -65,12 +71,15 @@ export function createSolvedCube() {
   return { cubies };
 }
 
-export const inLayer = (c, move) => dot(c.pos, parseMove(move).normal) === 1;
+export const inLayer = (c, move) => {
+  const { normal, layer } = parseMove(move);
+  return dot(c.pos, normal) === layer;
+};
 
 export function applyMove(cube, move) {
-  const { normal, sign } = parseMove(move);
+  const { normal, layer, sign } = parseMove(move);
   for (const c of cube.cubies) {
-    if (dot(c.pos, normal) !== 1) continue;
+    if (dot(c.pos, normal) !== layer) continue;
     c.pos = rotate90(c.pos, normal, sign);
     c.rot = c.rot.map((v) => rotate90(v, normal, sign));
   }
@@ -82,7 +91,8 @@ export function applyMoves(cube, moves) {
   return cube;
 }
 
-// Ignores centre orientation.
+// Each side one colour, whichever side that is: slices and whole-cube turns
+// move the centres. Ignores centre orientation.
 export function isSolved(cube) {
   const seen = {};
   for (const c of cube.cubies) {
