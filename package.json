@@ -1,6 +1,6 @@
 {
   "name": "cube-captcha",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "A tiny dependency-free captcha widget where the user solves a fully scrambled 3D cube puzzle, with server-side verification.",
   "type": "module",
   "license": "MIT",
