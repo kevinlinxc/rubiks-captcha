@@ -19,7 +19,7 @@ export interface CaptchaOptions {
   scrambleLength?: number;
   /**
    * URL that returns `{ scramble, token }` as JSON (your server's `captcha.challenge()`).
-   * The widget fetches a challenge on load and a fresh one after a timeout, so you
+   * The widget fetches a challenge on load and a fresh one on Try again, so you
    * don't need to pass `scramble` or `token` yourself.
    */
   challengeUrl?: string;
@@ -71,7 +71,7 @@ export declare class CubeCaptcha {
   /** Pop the cube up, as clicking the "I'm not a robot" box does. */
   open(): void;
   close(): void;
-  /** Turn a fixed face (U is always the white-centre face), as the server records it. */
+  /** Turn a fixed face or middle layer, as the server records it. Rotating the cube doesn't change the names. */
   turn(move: Move): void;
   /** Turn by view-relative notation: R turns whichever face is on the right of the screen now. */
   turnRelative(move: Move): void;

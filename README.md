@@ -51,20 +51,20 @@ Without a bundler, use the standalone build:
 
 ## Controls
 
-Clicking the checkbox opens the cube. There are two control modes, touch (the default) and keyboard. Users can switch from the Controls menu in the footer.
+Clicking the checkbox opens the cube, which grows out of the checkbox and then scrambles. If the user has reduced motion turned on, these animations are skipped. There are two control modes, touch (the default) and keyboard. Users can switch from the Controls menu in the footer.
 
 ### Touch mode
 
 | input | action |
 |---|---|
 | Drag on the cube | Turn the row or column under your finger, middle ones included |
-| Drag outside the cube | Rotate the cube |
+| Drag outside the cube | Rotate the cube. On release it snaps to the nearest level view. |
 
 Keys do nothing in this mode, except Escape.
 
 ### Keyboard mode
 
-Face keys are relative to the current view: F turns the face pointing at you, U the face on top, R the face on the right.
+Face keys are relative to the current view: F turns the face pointing at you, U the face on top, R the face on the right. The letters on the cube show which key turns each face, and only appear in this mode.
 
 | input | action |
 |---|---|
@@ -95,7 +95,7 @@ const captcha = createCaptcha({
 
 Other options: `scrambleLength` (default 25), `ttlSeconds` (900), `maxMoves` (2000) and `checkTiming` (`true`).
 
-`checkTiming` rejects solves made at a steady pace. The widget sends the time of each move, and a solve counts as robotic when at least 80% of the gaps between moves are within 10% (or 15 ms) of the median gap. Solves under 11 moves are never flagged. The times come from the browser, so a bot that randomizes its pace gets through.
+`checkTiming` rejects solves made at a steady pace. The widget sends the time of each move, and a solve counts as robotic when at least 80% of the gaps between moves are within 10% (or 15 ms) of the median gap. Solves under 11 moves are never flagged. A response without move times is rejected too, so update the widget and the server together. The times come from the browser, so a bot that randomizes its pace gets through.
 
 `verify` resolves to `{ ok: true, nonce, expiresAt, moveCount }` or `{ ok: false, reason }`. `reason` is one of `missing-token`, `malformed-token`, `bad-signature`, `expired`, `not-solved`, `missing-times`, `robotic` or `replayed`.
 
@@ -105,7 +105,7 @@ The lower-level `createChallenge` and `verifySolution` are also exported.
 
 | option | default | |
 |---|---|---|
-| `challengeUrl` | | URL that returns `captcha.challenge()` as JSON. A new challenge is fetched after a timeout. |
+| `challengeUrl` | | URL that returns `captcha.challenge()` as JSON. Try again fetches a new challenge. |
 | `scramble`, `token` | | Pass a challenge directly instead of using `challengeUrl` |
 | `scrambleLength` | `25` | Length of a random client-side scramble, used when no challenge is given |
 | `inputName` | `cube-captcha-response` | Name of the hidden field |
@@ -116,17 +116,17 @@ The lower-level `createChallenge` and `verifySolution` are also exported.
 | `inline` | `false` | Show the panel in the page instead of as a popup |
 | `className` | | Extra classes for the checkbox and the panel |
 | `palette` | | Colours as `#rrggbb`: `body`, `white`, `yellow`, `red`, `orange`, `green`, `blue` |
-| `timeLimit` | `600` | Seconds to solve, counted from the first open. `0` disables the timer. When it runs out, the cube locks and offers Try again with the same scramble. |
-| `scrambleAnimation` | `true` | Start solved and animate the scramble over 2 seconds on first open |
+| `timeLimit` | `600` | Seconds to solve, counted from the first open. `0` disables the timer. When it runs out, the cube locks and offers Try again, with a new scramble if `challengeUrl` is set and the same one if not. |
+| `scrambleAnimation` | `true` | Start solved and animate the scramble over 2 seconds on first open. The cube also sways during it, less for scrambles under 25 moves. |
 | `checkTiming` | `true` | Flag solves made at a steady pace and offer Try again. Set it to the same value as the server's `checkTiming`. |
 | `onTimeout()` | | Called when time runs out |
 | `onFlagged()` | | Called when `checkTiming` flags a solve |
 | `onSuccess(res)` | | `res = { token, scramble, moves, times }` |
 | `onMove(info)` | | `info = { move, moves, solved }` |
 
-Methods: `open()`, `close()`, `turn(move)`, `turnRelative(move)`, `rotate(r)`, `align()`, `undo()`, `reset()`, `setChallenge({ scramble, token })`, `setControls(mode, remember?)`, `getResponse()`, `destroy()`. The `timeLeft` getter returns the seconds remaining, or `null` before the clock starts.
+Methods: `open()`, `close()`, `turn(move)`, `turnRelative(move)`, `rotate(r)`, `align()`, `undo()`, `reset()`, `setChallenge({ scramble, token })`, `setControls(mode, remember?)`, `getResponse()`, `destroy()`. Properties: `solved`, `scramble`, `moves`, `controls` (`touch` or `keyboard`) and `timeLeft`, the seconds remaining or `null` before the clock starts.
 
-`turn` takes fixed face names, which is how moves are recorded and verified. It also takes `M`, `E` and `S` for the middle layers, which turn the same way as L, D and F. `turnRelative` takes face names relative to the current view.
+`turn` takes fixed face names, which don't change when the cube is rotated. Moves are recorded and verified this way. It also takes `M`, `E` and `S` for the middle layers, which turn the same way as L, D and F. `turnRelative` takes the same names relative to the current view.
 
 The package includes TypeScript types. The cube engine (`applyMoves`, `isSolved`, `checkSolution`, `generateScramble`, ...) is exported from `cube-captcha/core` and runs in Node.
 
