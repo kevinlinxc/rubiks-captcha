@@ -148,6 +148,7 @@
   </aside>
   <script type="module">
     import { renderCaptcha } from '../src/index.js';
+    import { confetti } from './confetti.js';
     const opts = document.getElementById('opts');
     const signup = document.getElementById('signup');
     const captchaErr = document.getElementById('captcha-err');
@@ -196,6 +197,7 @@
         ...o,
         onSuccess(res) {
           setUnsolved(false);
+          confetti(document.querySelector('.ccap-panel').getBoundingClientRect());
           // One key per line, arrays kept inline so they wrap at the commas.
           out.textContent = JSON.stringify(res, null, 2).replace(/\[[^\]]*\]/g, (a) => JSON.stringify(JSON.parse(a)).replace(/,/g, ', '));
         },
