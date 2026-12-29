@@ -4,23 +4,26 @@ export * from './core.js';
 export interface CaptchaResponse {
   /** The token from createChallenge, or null in client-only mode. */
   token: string | null;
-  scramble: Move[];
+  /** Null when the challenge came as a state. */
+  scramble: Move[] | null;
   moves: Move[];
   /** When each move was made, in ms since the first one. */
   times: number[];
 }
 
 export interface CaptchaOptions {
-  /** Scramble to show, usually from createChallenge(). Random if omitted. */
+  /** Scrambled cube to show, from the server's captcha.challenge(). */
+  state?: string;
+  /** Moves to scramble with, for use without a server. Random if both this and `state` are omitted. */
   scramble?: readonly Move[];
   /** Token from createChallenge(); echoed back in the response. */
   token?: string;
   /** Quarter turns for a client-side scramble when `scramble` is omitted. Default 25. */
   scrambleLength?: number;
   /**
-   * URL that returns `{ scramble, token }` as JSON (your server's `captcha.challenge()`).
+   * URL that returns `{ state, token }` as JSON (your server's `captcha.challenge()`).
    * The widget fetches a challenge on load and a fresh one on Try again, so you
-   * don't need to pass `scramble` or `token` yourself.
+   * don't need to pass `state` or `token` yourself.
    */
   challengeUrl?: string;
   /** Name of the hidden form field that receives the response. Default "cube-captcha-response". */
@@ -53,7 +56,7 @@ export interface CaptchaOptions {
   /** Called when the countdown reaches zero. The cube locks and offers Try again. */
   onTimeout?: () => void;
   /**
-   * Flag solves whose moves are too evenly spaced for a person, and offer Try
+   * Flag solves that look scripted, by their timing or their moves, and offer Try
    * again. Set it to match the server's `checkTiming`. Default true.
    */
   checkTiming?: boolean;
@@ -66,7 +69,8 @@ export interface CaptchaOptions {
 export declare class CubeCaptcha {
   constructor(root: Element, options?: CaptchaOptions);
   readonly solved: boolean;
-  readonly scramble: Move[];
+  /** Null when the challenge came as a state. */
+  readonly scramble: Move[] | null;
   readonly moves: Move[];
   /** Pop the cube up, as clicking the "I'm not a robot" box does. */
   open(): void;
@@ -82,7 +86,7 @@ export declare class CubeCaptcha {
   undo(): void;
   /** Back to the scrambled start position. */
   reset(): void;
-  setChallenge(challenge?: { scramble?: readonly Move[]; token?: string }): void;
+  setChallenge(challenge?: { state?: string; scramble?: readonly Move[]; token?: string }): void;
   /** The controls showing now: 'keyboard' or 'touch'. */
   readonly controls: 'keyboard' | 'touch';
   /** Switch controls; pass remember=true to save it as the user's preference. */

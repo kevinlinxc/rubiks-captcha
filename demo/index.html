@@ -112,10 +112,10 @@
           <p>Start your free trial. No card required.</p>
         </header>
         <div class="pair" style="--i:1">
-          <label class="field"><span>First name</span><input name="first" value="Ada" readonly tabindex="-1" autocomplete="given-name" required /></label>
-          <label class="field"><span>Last name</span><input name="last" value="Lovelace" readonly tabindex="-1" autocomplete="family-name" required /></label>
+          <label class="field"><span>First name</span><input name="first" value="Ernő" readonly tabindex="-1" autocomplete="given-name" required /></label>
+          <label class="field"><span>Last name</span><input name="last" value="Rubik" readonly tabindex="-1" autocomplete="family-name" required /></label>
         </div>
-        <label class="field" style="--i:2"><span>Email</span><input name="email" value="ada@example.com" readonly tabindex="-1" type="email" autocomplete="email" required /></label>
+        <label class="field" style="--i:2"><span>Email</span><input name="email" value="erno@example.com" readonly tabindex="-1" type="email" autocomplete="email" required /></label>
         <label class="field" style="--i:3"><span>Password</span><input name="password" value="correct-horse-battery" readonly tabindex="-1" type="password" autocomplete="new-password" minlength="8" required /></label>
         <label class="field" style="--i:4"><span>Confirm password</span><input name="confirm" value="correct-horse-battery" readonly tabindex="-1" type="password" autocomplete="new-password" required aria-describedby="confirm-err" /><small class="err" id="confirm-err" aria-live="polite"></small></label>
         <div style="--i:5"><div id="captcha"></div><small id="captcha-err" role="alert"></small></div>
@@ -214,7 +214,7 @@
           out.textContent = JSON.stringify(res, null, 2).replace(/\[[^\]]*\]/g, (a) => JSON.stringify(JSON.parse(a)).replace(/,/g, ', '));
         },
         onFlagged() {
-          out.textContent = 'onFlagged() fired: the moves were too evenly spaced';
+          out.textContent = 'onFlagged() fired: the moves were too evenly spaced or too fast';
         },
         onTimeout() {
           out.textContent = 'onTimeout() fired';
@@ -230,7 +230,7 @@
         '',
         `const captcha = createCaptcha(${serverOpts});`,
         '',
-        '// 1. Hand out a fresh scramble',
+        '// 1. Hand out a scrambled cube',
         "app.get('/captcha', (req, res) => res.json(captcha.challenge()));",
         '',
         '// 2. Check it when the form is submitted',

@@ -31,6 +31,12 @@ export declare function applyMove(cube: Cube, move: Move): Cube;
 export declare function applyMoves(cube: Cube, moves: readonly Move[]): Cube;
 export declare function isSolved(cube: Cube): boolean;
 export declare function generateScramble(length?: number, random?: () => number): Move[];
-/** True when moves made at `times` (ms) are too evenly spaced for a person. Always false under 11 moves. */
+/** True when moves made at `times` (ms) are too evenly spaced or too fast for a person. Always false under 11 moves. */
 export declare function looksRobotic(times: readonly number[]): boolean;
-export declare function checkSolution(scramble: readonly string[], solution: readonly string[], options?: { maxMoves?: number }): boolean;
+/** True when a solution takes under 30 quarter turns, not counting turns that cancel out. */
+export declare function looksComputed(solution: readonly Move[]): boolean;
+/** The cube as a 26-letter string. It says how the cube looks, not which moves got it there. */
+export declare function encodeState(cube: Cube): string;
+export declare function decodeState(state: string): Cube;
+/** `start` is a scramble or a state from encodeState. */
+export declare function checkSolution(start: string | readonly string[], solution: readonly string[], options?: { maxMoves?: number }): boolean;

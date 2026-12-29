@@ -20,7 +20,7 @@ const captcha = createCaptcha(); // once, at module level, not per request
 
 app.get('/captcha', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json(captcha.challenge()); // { scramble, token }
+  res.json(captcha.challenge()); // { state, token }
 });
 
 app.post('/signup', async (req, res) => {
@@ -32,9 +32,9 @@ app.post('/signup', async (req, res) => {
 
 - `verify` accepts the raw field value (a JSON string) or the parsed object. It returns `{ ok: true, ... }` or `{ ok: false, reason }`. It doesn't throw on bad input.
 - The body parser must read form fields, for example `express.urlencoded()` for normal form posts or `express.json()` for fetch posts.
-- Solves made at a steady pace fail with `reason: 'robotic'`. `times` (when each move was made) must be sent along with `moves`, so pass the field value through unchanged. Automated end-to-end tests that solve the cube need uneven delays between moves, or `checkTiming: false` on both the widget and `createCaptcha`. Solves under 11 moves are never flagged.
+- Solves that look scripted fail with `reason: 'robotic'`: a steady or very fast pace, move times longer than the challenge has existed, or, for scrambles of 20+ moves, solving in under 30 quarter turns. `times` (when each move was made) must be sent along with `moves`, so pass the field value through unchanged. For automated end-to-end tests that solve the cube, set `checkTiming: false` on both the widget and `createCaptcha`, and make a challenge with a known answer: `createChallenge({ secret, scramble })`, with the same `secret` as `createCaptcha`. The browser never gets the scramble, so a test can't read it from the challenge.
 - A response without `times` fails with `reason: 'missing-times'`. Versions before 0.2.0 didn't send it, so keep the widget and server on the same version.
-- Each solved challenge passes once. A second `verify` with the same value returns `reason: 'replayed'`. Verify once per submission, and don't verify again on a retry of the same request.
+- Each challenge can be verified once, pass or fail. A second `verify` with the same token returns `reason: 'replayed'`. Verify once per submission, and don't verify again on a retry of the same request.
 - Without options, the secret is random per process and used tokens are kept in memory. That breaks with several instances, serverless functions or restarts. In those setups, set `CUBE_CAPTCHA_SECRET` (16+ characters, the same on every instance) and pass a shared `nonceStore` (see the README's Redis example).
 - `cube-captcha/server` uses `node:crypto`. Don't import it in browser code.
 
@@ -79,11 +79,11 @@ The file is `node_modules/cube-captcha/dist/cube-captcha.iife.js`. Serve it as a
 - `theme: 'dark'`, `size` (px, default 260), `inline: true` to show the cube in the page instead of a popup, `className` for styling hooks.
 - `widget.turn(move)` takes `U D L R F B` and the middle layers `M E S`, each with an optional `'`. Call `widget.open()` first. Moves are ignored until the scramble animation has finished, so in tests wait for it or set `scrambleAnimation: false`.
 - Try again (after a timeout or a flagged solve) fetches a new challenge from `challengeUrl`. Without `challengeUrl` it restarts the same scramble.
-- Callbacks: `onSuccess({ token, scramble, moves, times })`, `onMove`, `onTimeout`, `onFlagged`.
+- Callbacks: `onSuccess({ token, scramble, moves, times })` (`scramble` is null with a server challenge), `onMove`, `onTimeout`, `onFlagged`.
 
 ## Don't
 
 - Don't trust a client-side "solved" flag. Only `captcha.verify` on the server counts.
 - Don't cache `/captcha` responses. Every page load needs a fresh challenge.
 - Don't present this as the only way through for users who can't do the puzzle. It doesn't work with screen readers and needs WebGL, so offer an alternative such as email verification.
-- It isn't bot-proof. A program can read the scramble and solve it. Treat it as a speed bump.
+- It isn't bot-proof. A program can read the cube's state, solve it and imitate a person's pace. Treat it as a speed bump, and rate limit the challenge and form routes.

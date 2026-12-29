@@ -4,6 +4,7 @@ import {
   applyMove,
   applyMoves,
   createSolvedCube,
+  decodeState,
   generateScramble,
   inLayer,
   invertMove,
@@ -171,11 +172,11 @@ export class CubeCaptcha {
     this._reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)');
     injectStyles();
     this._buildBox();
-    this._start(this.opts.scramble);
-    if (this.opts.challengeUrl && !this.opts.scramble) this._loading = this._fetchChallenge();
+    this._start(this.opts);
+    if (this.opts.challengeUrl && !this.opts.scramble && !this.opts.state) this._loading = this._fetchChallenge();
   }
 
-  // Get { scramble, token } from your server (captcha.challenge() on the server side).
+  // Get { state, token } from your server (captcha.challenge() on the server side).
   async _fetchChallenge() {
     try {
       const res = await fetch(this.opts.challengeUrl, { credentials: 'same-origin', cache: 'no-store' });
@@ -233,13 +234,17 @@ export class CubeCaptcha {
     this._cancelTurns();
     this.moves = [];
     this._times = [];
-    this.cube = applyMoves(createSolvedCube(), this.scramble);
+    this.cube = this._scrambled();
     if (this.el) this._changed();
   }
 
-  setChallenge({ scramble, token } = {}) {
+  setChallenge({ state, scramble, token } = {}) {
+    this._start({ state, scramble });
     this.opts.token = token;
-    this._start(scramble);
+  }
+
+  _scrambled() {
+    return this.state ? decodeState(this.state) : applyMoves(createSolvedCube(), this.scramble);
   }
 
   turn(move) {
@@ -442,9 +447,12 @@ export class CubeCaptcha {
     this.box.classList.toggle('ccap-box--checked', on);
   }
 
-  _start(scramble) {
-    this.scramble = scramble ? [...scramble] : generateScramble(this.opts.scrambleLength);
-    this.scramble.forEach(parseMove);
+  _start({ state, scramble }) {
+    if (state) decodeState(state); // throws if it's malformed
+    this.state = state ?? null;
+    // With a state from the server, the moves behind it are unknown.
+    this.scramble = state ? null : scramble ? [...scramble] : generateScramble(this.opts.scrambleLength);
+    this.scramble?.forEach(parseMove);
     this.solved = false;
     this._scrambling = false;
     this._needsScramble = false;
@@ -464,18 +472,24 @@ export class CubeCaptcha {
     }
   }
 
-  // Animate the scramble on a solved cube; the user gets control (and the clock starts) after.
   // Play the whole scramble on a solved cube over SCRAMBLE_MS, however long it is.
   // The user gets control (and the clock starts) after.
+  // Given only a state, play random turns instead: the first half from a solved
+  // cube, the second half ending on the state. The cube switches between the two
+  // midway, where the turns are fastest and it doesn't show.
   _playScramble() {
     this._needsScramble = false;
     this._scrambling = true;
     this.el.classList.add('ccap--scrambling');
-    const moves = this.scramble, n = moves.length, base = this.view, sway = Math.min(1, n / DEFAULT_SCRAMBLE_LENGTH);
+    const moves = this.scramble ?? generateScramble(), n = moves.length, half = this.state ? n >> 1 : -1, base = this.view, sway = Math.min(1, n / DEFAULT_SCRAMBLE_LENGTH);
     let applied = 0;
+    const next = () => {
+      if (applied === half) this.cube = applyMoves(this._scrambled(), moves.slice(half).reverse().map(invertMove));
+      applyMove(this.cube, moves[applied++]);
+    };
     const anim = { normal: [0, 0, 1], angle: 0, test: () => false };
     const finish = () => {
-      while (applied < n) applyMove(this.cube, moves[applied++]);
+      while (applied < n) next();
       this.active = null;
       this.view = base;
       this._scrambling = false;
@@ -491,7 +505,7 @@ export class CubeCaptcha {
         // Turns run back to back inside one ease-in-out over the whole
         // scramble, and each turn eases in and out on its own too.
         const p = n * (0.5 - Math.cos(Math.PI * t) / 2);
-        while (applied < Math.min(n, Math.floor(p))) applyMove(this.cube, moves[applied++]);
+        while (applied < Math.min(n, Math.floor(p))) next();
         if (applied < n) {
           const move = moves[applied], { normal, sign } = parseMove(move);
           Object.assign(anim, { normal, angle: (sign * Math.PI * ease(p - applied)) / 2, test: (c) => inLayer(c, move) });

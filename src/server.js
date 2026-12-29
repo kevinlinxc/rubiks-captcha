@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { DEFAULT_SCRAMBLE_LENGTH, checkSolution, generateScramble, looksRobotic } from './core.js';
+import { DEFAULT_SCRAMBLE_LENGTH, applyMoves, checkSolution, createSolvedCube, encodeState, generateScramble, looksComputed, looksRobotic } from './core.js';
 
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
 
@@ -13,13 +13,15 @@ function requireSecret(secret) {
   }
 }
 
-export function createChallenge({ secret, scrambleLength = DEFAULT_SCRAMBLE_LENGTH, ttlSeconds = 900 } = {}) {
+// The browser only gets the scrambled state. The scramble backwards is a solution, so it stays here.
+export function createChallenge({ secret, scrambleLength = DEFAULT_SCRAMBLE_LENGTH, ttlSeconds = 900, scramble } = {}) {
   requireSecret(secret);
-  const scramble = generateScramble(scrambleLength, () => randomInt(0, 2 ** 32) / 2 ** 32);
+  scramble ??= generateScramble(scrambleLength, () => randomInt(0, 2 ** 32) / 2 ** 32);
+  const state = encodeState(applyMoves(createSolvedCube(), scramble));
   const nonce = b64url(randomBytes(12));
-  const expiresAt = Date.now() + ttlSeconds * 1000;
-  const payload = b64url(JSON.stringify({ s: scramble, n: nonce, e: expiresAt }));
-  return { scramble, token: `${payload}.${sign(secret, payload)}`, nonce, expiresAt };
+  const issuedAt = Date.now(), expiresAt = issuedAt + ttlSeconds * 1000;
+  const payload = b64url(JSON.stringify({ c: state, full: scramble.length >= 20, n: nonce, i: issuedAt, e: expiresAt }));
+  return { state, token: `${payload}.${sign(secret, payload)}`, nonce, expiresAt };
 }
 
 const validTimes = (times, moves) =>
@@ -44,13 +46,15 @@ export async function verifySolution({ secret, token, moves, times, maxMoves = 2
     return { ok: false, reason: 'malformed-token' };
   }
   if (Date.now() > data.e) return { ok: false, reason: 'expired' };
-  if (!checkSolution(data.s, moves, { maxMoves })) return { ok: false, reason: 'not-solved' };
+  // Checked before the solution, so a bot can't keep adjusting one challenge until it passes.
+  if (isNonceUsed && (await isNonceUsed(data.n, data.e))) return { ok: false, reason: 'replayed' };
+  if (!checkSolution(data.c, moves, { maxMoves })) return { ok: false, reason: 'not-solved' };
   if (checkTiming) {
     if (!validTimes(times, moves)) return { ok: false, reason: 'missing-times' };
-    if (looksRobotic(times)) return { ok: false, reason: 'robotic' };
+    // The solve can't have taken longer than the challenge has existed (plus 1 s of clock slack).
+    const tooLong = times.at(-1) - times[0] > Date.now() - data.i + 1000;
+    if (tooLong || looksRobotic(times) || (data.full && looksComputed(moves))) return { ok: false, reason: 'robotic' };
   }
-  // Checked last so a failed attempt doesn't burn the challenge.
-  if (isNonceUsed && (await isNonceUsed(data.n, data.e))) return { ok: false, reason: 'replayed' };
   return { ok: true, nonce: data.n, expiresAt: data.e, moveCount: moves.length };
 }
 
@@ -70,14 +74,14 @@ export function createCaptcha({
 } = {}) {
   requireSecret(secret);
   return {
-    /** `{ scramble, token }` to hand to the widget. */
+    /** `{ state, token }` to hand to the widget. */
     challenge() {
-      const { scramble, token } = createChallenge({ secret, scrambleLength, ttlSeconds });
-      return { scramble, token };
+      const { state, token } = createChallenge({ secret, scrambleLength, ttlSeconds });
+      return { state, token };
     },
     /**
      * Check the widget's response: the hidden field's value (a JSON string)
-     * or the parsed `{ token, moves, times }`. Each solved challenge passes once.
+     * or the parsed `{ token, moves, times }`. Each challenge can be checked once, pass or fail.
      */
     async verify(response) {
       let data = response;

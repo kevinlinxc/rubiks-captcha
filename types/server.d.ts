@@ -2,7 +2,8 @@ import type { Move } from './core.js';
 export { checkSolution, generateScramble } from './core.js';
 
 export interface Challenge {
-  scramble: Move[];
+  /** The scrambled cube, from encodeState. The moves behind it are not included. */
+  state: string;
   token: string;
   nonce: string;
   expiresAt: number;
@@ -13,6 +14,8 @@ export declare function createChallenge(options: {
   secret: string;
   scrambleLength?: number;
   ttlSeconds?: number;
+  /** Use this scramble instead of a random one, for tests that need to know the answer. */
+  scramble?: readonly Move[];
 }): Challenge;
 
 export type VerifyResult =
@@ -26,9 +29,9 @@ export declare function verifySolution(options: {
   /** When each move was made, in ms. Required unless `checkTiming` is false. */
   times?: unknown;
   maxMoves?: number;
-  /** Reject solves whose moves are too evenly spaced for a person. Default true. */
+  /** Reject solves that look scripted, by their timing or their moves. Default true. */
   checkTiming?: boolean;
-  /** Return true if this nonce was already used; store it otherwise. */
+  /** Return true if this nonce was already used; store it otherwise. Called for failed solves too. */
   isNonceUsed?: (nonce: string, expiresAt: number) => boolean | Promise<boolean>;
 }): Promise<VerifyResult>;
 
@@ -42,8 +45,8 @@ export interface NonceStore {
 
 export interface Captcha {
   /** A fresh challenge to pass to the widget: `renderCaptcha(el, captcha.challenge())`. */
-  challenge(): { scramble: Move[]; token: string };
-  /** Check the hidden field's value (JSON string) or the parsed `{ token, moves, times }`. Each solve passes once. */
+  challenge(): { state: string; token: string };
+  /** Check the hidden field's value (JSON string) or the parsed `{ token, moves, times }`. Each challenge can be checked once, pass or fail. */
   verify(response: unknown): Promise<VerifyResult>;
 }
 
@@ -58,7 +61,7 @@ export declare function createCaptcha(options?: {
   scrambleLength?: number;
   ttlSeconds?: number;
   maxMoves?: number;
-  /** Reject solves whose moves are too evenly spaced for a person. Default true. */
+  /** Reject solves that look scripted, by their timing or their moves. Default true. */
   checkTiming?: boolean;
   nonceStore?: NonceStore;
 }): Captcha;

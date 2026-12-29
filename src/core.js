@@ -126,20 +126,77 @@ export function generateScramble(length = DEFAULT_SCRAMBLE_LENGTH, random = Math
  * and pause, so their gaps vary a lot. Scripts tend to play moves at a fixed
  * pace, or all at once. True when at least 80% of the gaps sit within 10%
  * (or 15 ms) of the median gap. Needs 11 moves, since a short solve can be
- * steady by chance.
+ * steady by chance. Also true when the moves average under 60 ms apart, which
+ * is faster than anyone keeps up for a whole solve.
  */
 export function looksRobotic(times) {
   const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
   if (gaps.length < 10) return false;
+  if (times.at(-1) - times[0] < gaps.length * 60) return true;
   const median = gaps[gaps.length >> 1], tolerance = Math.max(15, median * 0.1);
   return gaps.filter((g) => Math.abs(g - median) <= tolerance).length >= gaps.length * 0.8;
 }
 
-export function checkSolution(scramble, solution, { maxMoves = 2000 } = {}) {
-  if (!Array.isArray(scramble) || !Array.isArray(solution)) return false;
+// Quarter turns left once turns that cancel out are dropped (R R' or R L R').
+function countTurns(moves) {
+  const stack = []; // runs of turns about one axis, as an amount per layer
+  for (const move of moves) {
+    const { normal, layer, sign } = parseMove(move);
+    const axis = normal.findIndex(Boolean), side = normal[axis];
+    let top = stack.at(-1);
+    if (top?.axis !== axis) stack.push((top = { axis, turns: [0, 0, 0] }));
+    const i = 1 + layer * side;
+    top.turns[i] = (top.turns[i] + sign * side + 4) % 4;
+    if (!top.turns.some(Boolean)) stack.pop();
+  }
+  return stack.flatMap((r) => r.turns).reduce((n, t) => n + (t === 3 ? 1 : t), 0);
+}
+
+/**
+ * True when a solution takes under 30 quarter turns, not counting turns that
+ * cancel out. Solver programs do that on a full scramble. People need far more.
+ */
+export const looksComputed = (solution) => countTurns(solution) < 30;
+
+// The 24 ways a cubie can be turned.
+const ROTATIONS = [];
+for (const x of Object.values(FACES)) {
+  for (const y of Object.values(FACES)) {
+    if (dot(x.normal, y.normal) === 0) ROTATIONS.push([x.normal, y.normal, rotate90(y.normal, x.normal, 1)]);
+  }
+}
+
+/**
+ * The cube as a 26-letter string, one letter per cubie for how it is turned.
+ * It says how the cube looks, not which moves got it there. Centre twists are
+ * dropped, since they can't be seen and hint at the moves.
+ */
+export function encodeState(cube) {
+  return createSolvedCube().cubies.map((home, i) => {
+    const c = cube.cubies[i], centre = home.stickers.length === 1;
+    const index = ROTATIONS.findIndex((rot) =>
+      centre ? worldNormal({ rot }, home.pos).join() === c.pos.join() : rot.join() === c.rot.map((v) => v.map((n) => n + 0)).join());
+    return String.fromCharCode(97 + index);
+  }).join('');
+}
+
+export function decodeState(state) {
+  if (typeof state !== 'string' || !/^[a-x]{26}$/.test(state)) throw new Error('Invalid cube state');
+  const cube = createSolvedCube();
+  cube.cubies.forEach((c, i) => {
+    c.rot = ROTATIONS[state.charCodeAt(i) - 97].map((v) => [...v]);
+    c.pos = worldNormal(c, c.pos);
+  });
+  return cube;
+}
+
+/** Whether `solution` solves the cube. `start` is a scramble (a list of moves) or a state from encodeState. */
+export function checkSolution(start, solution, { maxMoves = 2000 } = {}) {
+  if (!Array.isArray(solution)) return false;
   if (solution.length > maxMoves) return false;
   try {
-    return isSolved(applyMoves(applyMoves(createSolvedCube(), scramble), solution));
+    const cube = Array.isArray(start) ? applyMoves(createSolvedCube(), start) : decodeState(start);
+    return isSolved(applyMoves(cube, solution));
   } catch {
     return false;
   }
